@@ -22,6 +22,7 @@ class ReceiptListScreen extends StatefulWidget {
 class _ReceiptListScreenState extends State<ReceiptListScreen> {
   final _search = TextEditingController();
   String _query = '';
+
   /// all | રોકડા | ચેક | UPI
   String _payFilter = 'all';
   bool _pdfBusy = false;
@@ -51,9 +52,9 @@ class _ReceiptListScreenState extends State<ReceiptListScreen> {
   Future<void> _generatePdf(List<Receipt> receipts) async {
     if (_pdfBusy) return;
     if (receipts.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No receipts to export.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('No receipts to export.')));
       return;
     }
     setState(() {
@@ -72,9 +73,8 @@ class _ReceiptListScreenState extends State<ReceiptListScreen> {
         },
       );
       if (!mounted) return;
-      final creatorName = store.currentUser?.labelName ??
-          store.currentUser?.email ??
-          'user';
+      final creatorName =
+          store.currentUser?.labelName ?? store.currentUser?.email ?? 'user';
       final fileName = ReceiptPdfService.fileNameForCreator(creatorName);
       await Navigator.of(context).push(
         MaterialPageRoute(
@@ -88,9 +88,7 @@ class _ReceiptListScreenState extends State<ReceiptListScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.toString().replaceFirst('Exception: ', '')),
-        ),
+        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
       );
     } finally {
       if (mounted) {
@@ -210,18 +208,19 @@ class _ReceiptListScreenState extends State<ReceiptListScreen> {
     final q = _query.trim().toLowerCase();
     final isPhoneQuery = RegExp(r'^[0-9+\s()\-]+$').hasMatch(q);
     final phoneQuery = isPhoneQuery ? q.replaceAll(RegExp(r'[^0-9]'), '') : '';
-    final receipts = all.where((r) {
-      if (_payFilter != 'all' && r.payMode != _payFilter) return false;
-      if (q.isEmpty || r.name.toLowerCase().contains(q)) return true;
-      if (phoneQuery.isEmpty) return false;
-      final mobile = r.whatsapp.replaceAll(RegExp(r'[^0-9]'), '');
-      if (mobile.isEmpty) return false;
-      return mobile.contains(phoneQuery) ||
-          normalizeWhatsappPhone(mobile).contains(phoneQuery);
-    }).toList(growable: false);
+    final receipts = all
+        .where((r) {
+          if (_payFilter != 'all' && r.payMode != _payFilter) return false;
+          if (q.isEmpty || r.name.toLowerCase().contains(q)) return true;
+          if (phoneQuery.isEmpty) return false;
+          final mobile = r.whatsapp.replaceAll(RegExp(r'[^0-9]'), '');
+          if (mobile.isEmpty) return false;
+          return mobile.contains(phoneQuery) ||
+              normalizeWhatsappPhone(mobile).contains(phoneQuery);
+        })
+        .toList(growable: false);
     final totalCount = receipts.length;
-    final totalAmount =
-        receipts.fold<double>(0, (sum, r) => sum + r.amount);
+    final totalAmount = receipts.fold<double>(0, (sum, r) => sum + r.amount);
 
     return Column(
       children: [
@@ -258,13 +257,11 @@ class _ReceiptListScreenState extends State<ReceiptListScreen> {
                     ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide:
-                          const BorderSide(color: Color(0x33D4A017)),
+                      borderSide: const BorderSide(color: Color(0x33D4A017)),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide:
-                          const BorderSide(color: Color(0x33D4A017)),
+                      borderSide: const BorderSide(color: Color(0x33D4A017)),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -278,9 +275,7 @@ class _ReceiptListScreenState extends State<ReceiptListScreen> {
               ),
               const SizedBox(width: 8),
               Material(
-                color: _filterActive
-                    ? AppColors.header
-                    : Colors.white,
+                color: _filterActive ? AppColors.header : Colors.white,
                 borderRadius: BorderRadius.circular(14),
                 child: InkWell(
                   onTap: _openPayFilterSheet,
@@ -329,8 +324,10 @@ class _ReceiptListScreenState extends State<ReceiptListScreen> {
           child: Row(
             children: [
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFE8F0FE),
                   borderRadius: BorderRadius.circular(20),
@@ -347,8 +344,10 @@ class _ReceiptListScreenState extends State<ReceiptListScreen> {
               ),
               const Spacer(),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFFF3D6),
                   borderRadius: BorderRadius.circular(20),
@@ -379,42 +378,40 @@ class _ReceiptListScreenState extends State<ReceiptListScreen> {
                   ),
                 )
               : receipts.isEmpty
-                  ? const Center(
-                      child: Text(
-                        'No matching receipts found.',
-                        style: TextStyle(color: AppColors.muted),
-                      ),
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                      itemCount: receipts.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 10),
-                      itemBuilder: (context, i) {
-                        final r = receipts[i];
-                        return _PremiumReceiptCard(
-                          receipt: r,
-                          canEdit: store.canEdit,
-                          canDelete: store.canDelete,
-                          onView: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    ReceiptViewScreen(receiptId: r.id),
-                              ),
-                            );
-                          },
-                          onEdit: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    ReceiptFormScreen(editId: r.id),
-                              ),
-                            );
-                          },
-                          onDelete: () => _confirmDelete(context, store, r),
+              ? const Center(
+                  child: Text(
+                    'No matching receipts found.',
+                    style: TextStyle(color: AppColors.muted),
+                  ),
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                  itemCount: receipts.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
+                  itemBuilder: (context, i) {
+                    final r = receipts[i];
+                    return _PremiumReceiptCard(
+                      receipt: r,
+                      canEdit: store.canEdit,
+                      canDelete: store.canDelete,
+                      onView: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => ReceiptViewScreen(receiptId: r.id),
+                          ),
                         );
                       },
-                    ),
+                      onEdit: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => ReceiptFormScreen(editId: r.id),
+                          ),
+                        );
+                      },
+                      onDelete: () => _confirmDelete(context, store, r),
+                    );
+                  },
+                ),
         ),
         SafeArea(
           top: false,
@@ -423,10 +420,9 @@ class _ReceiptListScreenState extends State<ReceiptListScreen> {
             child: SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                onPressed:
-                    _pdfBusy || receipts.isEmpty
-                        ? null
-                        : () => _generatePdf(receipts),
+                onPressed: _pdfBusy || receipts.isEmpty
+                    ? null
+                    : () => _generatePdf(receipts),
                 icon: _pdfBusy
                     ? const SizedBox(
                         width: 18,
@@ -438,9 +434,7 @@ class _ReceiptListScreenState extends State<ReceiptListScreen> {
                       )
                     : const Icon(Icons.picture_as_pdf_rounded, size: 20),
                 label: Text(
-                  _pdfBusy
-                      ? 'Generating… $_pdfProgress'
-                      : 'Generate PDF',
+                  _pdfBusy ? 'Generating… $_pdfProgress' : 'Generate PDF',
                 ),
               ),
             ),
@@ -470,9 +464,7 @@ class _ReceiptListScreenState extends State<ReceiptListScreen> {
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.toString().replaceFirst('Exception: ', '')),
-        ),
+        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
       );
     }
   }
@@ -614,10 +606,51 @@ class _ActionTile extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              Icon(Icons.chevron_right_rounded, color: color.withValues(alpha: 0.5)),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: color.withValues(alpha: 0.5),
+              ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ReceiptCardName extends StatelessWidget {
+  const _ReceiptCardName({
+    required this.name,
+    required this.maxWidth,
+  });
+
+  final String name;
+  final double maxWidth;
+
+  static const _style = TextStyle(
+    fontSize: 13.5,
+    fontWeight: FontWeight.w800,
+    color: Color(0xFF1A2A40),
+    height: 1.25,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final display = name.isEmpty ? '—' : name;
+    final painter = TextPainter(
+      text: TextSpan(text: display, style: _style),
+      maxLines: 2,
+      textDirection: Directionality.of(context),
+    )..layout(maxWidth: maxWidth);
+    final singleLine = painter.computeLineMetrics().length <= 1;
+
+    return Align(
+      alignment: singleLine ? Alignment.centerLeft : Alignment.topLeft,
+      child: Text(
+        display,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: _style,
       ),
     );
   }
@@ -644,154 +677,170 @@ class _PremiumReceiptCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = receipt;
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onView,
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        child: Ink(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x147B1717),
-                blurRadius: 10,
-                offset: Offset(0, 3),
-              ),
-            ],
+        border: Border.all(color: const Color(0x44D4A017)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x147B1717),
+            blurRadius: 10,
+            offset: Offset(0, 3),
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: Stack(
-              children: [
-                Positioned(
-                  right: -20,
-                  bottom: -28,
-                  child: Transform.rotate(
-                    angle: -0.35,
-                    child: Container(
-                      width: 100,
-                      height: 64,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(60),
-                        gradient: const LinearGradient(
-                          colors: [
-                            Color(0x00D4A017),
-                            Color(0x44D4A017),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 10, 6, 10),
-                  child: Row(
-                    children: [
-                      _ReceiptBadge(number: r.receiptNo),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              r.name.isEmpty ? '—' : r.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF1A2A40),
+        ],
+      ),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onView,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 7, 6, 4),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                // Approximate width for name line-count (badge + gaps + amount rail).
+                const leftRail = 48.0;
+                const rightRail = 60.0;
+                const gaps = 10.0 + 4.0;
+                final nameMaxWidth =
+                    (constraints.maxWidth - leftRail - rightRail - gaps)
+                        .clamp(48.0, double.infinity);
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Column(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              _ReceiptBadge(number: r.receiptNo),
+                              Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const SizedBox(height: 6),
+                                  _PayModeChip(payMode: r.payMode),
+                                ],
                               ),
-                            ),
-                            const SizedBox(height: 4),
-                            Row(
+                            ],
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Flexible(
-                                  child: Text(
-                                    r.date,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: Color(0xFF2A3340),
-                                    ),
+                                Expanded(
+                                  child: _ReceiptCardName(
+                                    name: r.name,
+                                    maxWidth: nameMaxWidth,
                                   ),
                                 ),
-                                const SizedBox(width: 6),
-                                _AmountChip(amount: r.amount),
+                                const SizedBox(height: 6),
+                                Row(
+                              children: [
+                                const Icon(
+                                  Icons.phone_outlined,
+                                  size: 13,
+                                  color: AppColors.header,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  r.whatsapp.trim().isEmpty
+                                      ? '—'
+                                      : r.whatsapp.trim(),
+                                  maxLines: 1,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    height: 1.1,
+                                    color: Color(0xFF2A3340),
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                                 if (r.village.trim().isNotEmpty) ...[
-                                  const SizedBox(width: 5),
-                                  Flexible(child: _CityChip(city: r.village)),
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Tooltip(
+                                      message: r.village.trim(),
+                                      child: _CityChip(city: r.village),
+                                    ),
+                                  ),
                                 ],
                               ],
                             ),
-                            const SizedBox(height: 3),
-                            Text.rich(
-                              TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text: 'Created by: ',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      color: AppColors.muted,
-                                    ),
-                                  ),
-                                  TextSpan(
-                                    text: r.creatorLabel,
-                                    style: const TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: AppColors.header,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
                           ],
                         ),
                       ),
+                      const SizedBox(width: 4),
                       Column(
-                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          _PayModeChip(payMode: r.payMode),
-                          const SizedBox(height: 6),
-                          Material(
-                            color: const Color(0xFFFFF1D0),
-                            shape: const CircleBorder(),
-                            child: InkWell(
-                              customBorder: const CircleBorder(),
-                              onTap: () => _showReceiptActions(
-                                context,
-                                canEdit: canEdit,
-                                canDelete: canDelete,
-                                onView: onView,
-                                onEdit: onEdit,
-                                onDelete: onDelete,
-                              ),
-                              child: const SizedBox(
-                                width: 30,
-                                height: 30,
-                                child: Icon(
-                                  Icons.more_vert_rounded,
-                                  size: 16,
-                                  color: AppColors.headerDeep,
-                                ),
-                              ),
-                            ),
+                          _AmountChip(amount: r.amount),
+                          _ReceiptOverflowMenu(
+                            canEdit: canEdit,
+                            canDelete: canDelete,
+                            onView: onView,
+                            onEdit: onEdit,
+                            onDelete: onDelete,
                           ),
                         ],
                       ),
-                    ],
-                  ),
-                ),
-              ],
+                        ],
+                      ),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.only(top: 8, bottom: 3),
+                      child: Divider(height: 1, color: Color(0x33D4A017)),
+                    ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.person_outline_rounded,
+                          size: 13,
+                          color: AppColors.header,
+                          semanticLabel: 'Created by',
+                        ),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(
+                            r.creatorLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              height: 1.1,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.header,
+                            ),
+                          ),
+                        ),
+                        const Icon(
+                          Icons.calendar_today_outlined,
+                          size: 12,
+                          color: AppColors.header,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          r.date,
+                          maxLines: 1,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            height: 1.1,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF2A3340),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -833,9 +882,7 @@ class _FilterChip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: selected ? selectedBg : idleBorder,
-            ),
+            border: Border.all(color: selected ? selectedBg : idleBorder),
           ),
           child: Text(
             label,
@@ -845,6 +892,50 @@ class _FilterChip extends StatelessWidget {
               height: 1.1,
               color: selected ? selectedFg : idleFg,
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ReceiptOverflowMenu extends StatelessWidget {
+  const _ReceiptOverflowMenu({
+    required this.canEdit,
+    required this.canDelete,
+    required this.onView,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  final bool canEdit;
+  final bool canDelete;
+  final VoidCallback onView;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xFFFFF1D0),
+      borderRadius: BorderRadius.circular(9),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(9),
+        onTap: () => _showReceiptActions(
+          context,
+          canEdit: canEdit,
+          canDelete: canDelete,
+          onView: onView,
+          onEdit: onEdit,
+          onDelete: onDelete,
+        ),
+        child: const SizedBox(
+          width: 30,
+          height: 30,
+          child: Icon(
+            Icons.more_vert_rounded,
+            size: 18,
+            color: AppColors.headerDeep,
           ),
         ),
       ),
@@ -913,10 +1004,7 @@ class _AmountChip extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            Color(0xFFFFF8E6),
-            Color(0xFFF8E6B0),
-          ],
+          colors: [Color(0xFFFFF8E6), Color(0xFFF8E6B0)],
         ),
         borderRadius: BorderRadius.circular(9),
         border: Border.all(color: const Color(0x88D4A017)),
@@ -969,26 +1057,28 @@ class _ReceiptBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const borderRadius = BorderRadius.all(Radius.circular(9));
+
     return Container(
-      width: 46,
-      height: 46,
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: const SweepGradient(
+        borderRadius: borderRadius,
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
           colors: [
             Color(0xFFD4A017),
             Color(0xFFF0D278),
             Color(0xFFB8860B),
-            Color(0xFFD4A017),
           ],
         ),
       ),
-      padding: const EdgeInsets.all(2.5),
+      padding: const EdgeInsets.all(2),
       child: Container(
         alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
         decoration: const BoxDecoration(
           color: AppColors.header,
-          shape: BoxShape.circle,
+          borderRadius: borderRadius,
         ),
         child: Text(
           number,
