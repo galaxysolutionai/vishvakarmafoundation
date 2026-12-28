@@ -1,0 +1,533 @@
+:root {
+  --ink: #1a2a32;
+  --header: #0b4f5c;
+  --header-deep: #073841;
+  --accent: #c45c26;
+  --paper: #fffaf3;
+  --line: #8aa0a8;
+  --muted: #4a6068;
+  --box: #e8f3f5;
+  --danger: #b42318;
+  --ok: #0f7a4c;
+  --card: #ffffff;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: "Hind Vadodara", sans-serif;
+  color: var(--ink);
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 20% 10%, #b8dde4 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 90%, #f0d5c0 0%, transparent 45%),
+    linear-gradient(160deg, #c5dde3 0%, #e8f0f2 40%, #f5ebe3 100%);
+  padding: 20px 14px 40px;
+}
+
+.hidden { display: none !important; }
+
+.topbar {
+  max-width: 960px;
+  margin: 0 auto 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.topbar h1 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--header-deep);
+}
+
+.topbar .user-chip {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.nav-actions, .toolbar-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.btn {
+  border: none;
+  border-radius: 8px;
+  padding: 10px 16px;
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn:hover { transform: translateY(-1px); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+
+.btn-primary {
+  background: var(--header);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(11, 79, 92, 0.28);
+}
+
+.btn-secondary {
+  background: #fff;
+  color: var(--header);
+  border: 1px solid #9fc4cb;
+}
+
+.btn-danger {
+  background: #fff;
+  color: var(--danger);
+  border: 1px solid #f0b4ae;
+}
+
+.btn-sm { padding: 6px 10px; font-size: 0.82rem; }
+
+.card {
+  max-width: 520px;
+  margin: 0 auto;
+  background: var(--paper);
+  border: 2px solid var(--header);
+  border-radius: 14px;
+  box-shadow: 0 12px 40px rgba(7, 56, 65, 0.16);
+  overflow: hidden;
+}
+
+.card.wide { max-width: 960px; }
+
+.card-head {
+  background: linear-gradient(135deg, var(--header-deep), var(--header));
+  color: #fff;
+  padding: 16px 20px;
+  text-align: center;
+}
+
+.card-head h2 {
+  font-family: "Noto Serif Gujarati", serif;
+  font-size: 1.35rem;
+}
+
+.card-head p {
+  margin-top: 4px;
+  font-size: 0.85rem;
+  opacity: 0.9;
+}
+
+.card-body {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.form-group label {
+  display: block;
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin-bottom: 6px;
+  color: var(--header-deep);
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea {
+  width: 100%;
+  border: 1.5px solid #9fc4cb;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 1rem;
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+  border-color: var(--header);
+  box-shadow: 0 0 0 3px rgba(11, 79, 92, 0.12);
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.form-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  background: var(--box);
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 0.9rem;
+}
+
+.form-meta strong { color: var(--header-deep); }
+
+.form-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.form-actions .btn { flex: 1; }
+
+.hint { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+.error { color: var(--danger); font-size: 0.88rem; min-height: 1.2em; }
+.ok { color: var(--ok); font-size: 0.88rem; }
+
+.captcha-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.captcha-code {
+  font-family: "Courier New", monospace;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  background: linear-gradient(135deg, #0b4f5c, #1a6b7a);
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 8px;
+  user-select: none;
+  text-decoration: line-through;
+  font-style: italic;
+  transform: skewX(-8deg);
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.92rem;
+}
+
+.check-row input { width: auto; }
+
+.tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.tab {
+  border: 1px solid #9fc4cb;
+  background: #fff;
+  color: var(--header);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.tab.active {
+  background: var(--header);
+  color: #fff;
+  border-color: var(--header);
+}
+
+.panel { display: none; }
+.panel.active { display: block; }
+
+.table-wrap { overflow-x: auto; }
+
+table.data {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  background: #fff;
+}
+
+table.data th,
+table.data td {
+  border: 1px solid #c5d8dd;
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+table.data th {
+  background: var(--box);
+  color: var(--header-deep);
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: var(--box);
+  color: var(--header-deep);
+}
+
+.badge.admin { background: #ffe8d6; color: var(--accent); }
+
+.sig-preview, .qr-preview {
+  max-width: 180px;
+  max-height: 80px;
+  border: 1px dashed #9fc4cb;
+  background: #fff;
+  padding: 6px;
+  border-radius: 8px;
+}
+
+.qr-preview { max-width: 140px; max-height: 140px; }
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+@media (max-width: 720px) {
+  .form-row, .form-meta, .grid-2 { grid-template-columns: 1fr; }
+}
+
+/* Receipt */
+.receipt {
+  max-width: 860px;
+  margin: 0 auto;
+  background: var(--paper);
+  border: 2px solid var(--header);
+  box-shadow: 0 12px 40px rgba(7, 56, 65, 0.18);
+  overflow: hidden;
+  position: relative;
+}
+
+.receipt::before {
+  content: "";
+  position: absolute;
+  inset: 10px;
+  border: 1px solid rgba(11, 79, 92, 0.18);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.r-header {
+  background: linear-gradient(135deg, var(--header-deep) 0%, var(--header) 55%, #146879 100%);
+  color: #fff;
+  padding: 14px 20px 16px;
+  position: relative;
+  z-index: 2;
+}
+
+.r-header-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+  margin-bottom: 8px;
+}
+
+.org-title {
+  font-family: "Noto Serif Gujarati", serif;
+  text-align: center;
+  font-size: clamp(1.7rem, 4vw, 2.4rem);
+  font-weight: 700;
+}
+
+.org-meta {
+  text-align: center;
+  margin-top: 8px;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.r-body {
+  padding: 18px 22px 12px;
+  position: relative;
+  z-index: 2;
+}
+
+.row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.label { font-weight: 600; white-space: nowrap; font-size: 1rem; }
+
+.value {
+  border-bottom: 1.5px solid var(--line);
+  padding: 2px 4px 1px;
+  min-width: 80px;
+  font-size: 1rem;
+}
+
+.value-sm { flex: 0 1 140px; min-width: 100px; }
+.value-md { flex: 1 1 160px; min-width: 120px; }
+.value-lg { flex: 1 1 260px; min-width: 160px; }
+
+.receipt-badge {
+  background: var(--header);
+  color: #fff;
+  font-weight: 700;
+  font-size: 1.05rem;
+  padding: 4px 22px;
+  letter-spacing: 0.08em;
+  display: inline-block;
+}
+
+.row-center {
+  justify-content: space-between;
+  align-items: center;
+}
+
+.row-center .left,
+.row-center .right {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex: 1;
+}
+
+.row-center .right { justify-content: flex-end; }
+.badge-wrap { flex: 0 0 auto; text-align: center; padding: 0 12px; }
+.thanks { font-size: 1rem; font-weight: 500; }
+.for-org { text-align: right; margin: 10px 0 18px; font-weight: 600; }
+
+.r-footer {
+  display: grid;
+  grid-template-columns: 1.1fr 1.2fr 0.9fr;
+  gap: 14px;
+  align-items: end;
+  padding: 8px 22px 18px;
+  position: relative;
+  z-index: 2;
+}
+
+.rupee-row { display: flex; align-items: stretch; }
+
+.rupee-circle {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--header);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+
+.amount-display {
+  flex: 1;
+  border: 2px solid var(--header);
+  border-left: none;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--header-deep);
+  min-height: 52px;
+}
+
+.cheque-note { font-size: 0.8rem; color: var(--muted); margin-top: 8px; max-width: 220px; }
+
+.bank-box {
+  border: 2px solid var(--header);
+  background: linear-gradient(180deg, #fff 0%, var(--box) 100%);
+  padding: 10px 12px;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.bank-box h3 {
+  text-align: center;
+  font-size: 0.82rem;
+  font-weight: 700;
+  margin-bottom: 6px;
+  color: var(--header-deep);
+  border-bottom: 1px solid #9fc4cb;
+  padding-bottom: 4px;
+}
+
+.sign-box { text-align: center; }
+.sign-img {
+  height: 56px;
+  max-width: 160px;
+  object-fit: contain;
+  margin: 0 auto 6px;
+  display: block;
+  /* Hide white signature pad background on cream paper */
+  mix-blend-mode: multiply;
+}
+.sign-line {
+  height: 56px;
+  border-bottom: 1.5px solid var(--line);
+  margin-bottom: 8px;
+}
+.sign-label { font-weight: 600; font-size: 0.95rem; }
+
+.page-mark {
+  text-align: center;
+  padding: 4px 0 12px;
+  font-weight: 600;
+  color: var(--muted);
+  position: relative;
+  z-index: 2;
+}
+
+.receipt-qr {
+  position: absolute;
+  top: 12px;
+  right: 18px;
+  z-index: 3;
+  width: 64px;
+  height: 64px;
+  background: #fff;
+  padding: 3px;
+  border-radius: 4px;
+}
+
+.receipt-qr img, .receipt-qr canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.banner-demo {
+  max-width: 960px;
+  margin: 0 auto 12px;
+  background: #fff3cd;
+  border: 1px solid #e6d28a;
+  color: #6b5400;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 0.88rem;
+}
+
+@media (max-width: 720px) {
+  .r-footer { grid-template-columns: 1fr; }
+  .row-center { flex-direction: column; align-items: stretch; gap: 10px; }
+  .row-center .right { justify-content: flex-start; }
+  .badge-wrap { order: -1; text-align: left; padding: 0; }
+}
+
+@media print {
+  body { background: #fff; padding: 0; }
+  .topbar, .banner-demo, .no-print { display: none !important; }
+  .receipt { box-shadow: none; max-width: none; }
+  .receipt-qr { position: absolute; }
+}

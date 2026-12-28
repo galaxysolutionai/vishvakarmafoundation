@@ -1,0 +1,36 @@
+name: vishvakrmafoundation
+description: Vishwakarma Foundation receipt & admin app
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.12.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  shared_preferences: ^2.5.3
+  qr_flutter: ^4.1.0
+  signature: ^5.5.0
+  intl: ^0.20.2
+  crypto: ^3.0.6
+  uuid: ^4.5.1
+  provider: ^6.1.5
+  firebase_core: ^3.15.2
+  firebase_auth: ^5.7.0
+  cloud_firestore: ^5.6.12
+  path_provider: ^2.1.5
+  whatsapp_share_plus: ^2.0.0
+  pdf: ^3.13.1
+  printing: ^5.15.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/vishwakarma_logo.webp

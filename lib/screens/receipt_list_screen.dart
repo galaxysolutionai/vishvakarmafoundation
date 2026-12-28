@@ -1,0 +1,1004 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../models/receipt.dart';
+import '../services/app_store.dart';
+import '../services/receipt_pdf_service.dart';
+import '../theme.dart';
+import '../utils/amount_words.dart';
+import '../utils/whatsapp.dart';
+import '../widgets/premium_sheets.dart';
+import 'receipt_form_screen.dart';
+import 'receipt_pdf_preview_screen.dart';
+import 'receipt_view_screen.dart';
+
+class ReceiptListScreen extends StatefulWidget {
+  const ReceiptListScreen({super.key});
+
+  @override
+  State<ReceiptListScreen> createState() => _ReceiptListScreenState();
+}
+
+class _ReceiptListScreenState extends State<ReceiptListScreen> {
+  final _search = TextEditingController();
+  String _query = '';
+  /// all | રોકડા | ચેક | UPI
+  String _payFilter = 'all';
+  bool _pdfBusy = false;
+  String _pdfProgress = '';
+
+  bool get _filterActive => _payFilter != 'all';
+
+  String get _filterLabel {
+    switch (_payFilter) {
+      case 'રોકડા':
+        return 'Cash';
+      case 'ચેક':
+        return 'Cheque';
+      case 'UPI':
+        return 'UPI';
+      default:
+        return 'All';
+    }
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _generatePdf(List<Receipt> receipts) async {
+    if (_pdfBusy) return;
+    if (receipts.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No receipts to export.')),
+      );
+      return;
+    }
+    setState(() {
+      _pdfBusy = true;
+      _pdfProgress = '0 / ${receipts.length}';
+    });
+    try {
+      final store = context.read<AppStore>();
+      final bytes = await ReceiptPdfService.buildPdf(
+        context: context,
+        receipts: receipts,
+        store: store,
+        onProgress: (done, total) {
+          if (!mounted) return;
+          setState(() => _pdfProgress = '$done / $total');
+        },
+      );
+      if (!mounted) return;
+      final creatorName = store.currentUser?.labelName ??
+          store.currentUser?.email ??
+          'user';
+      final fileName = ReceiptPdfService.fileNameForCreator(creatorName);
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ReceiptPdfPreviewScreen(
+            pdfBytes: bytes,
+            title: 'PDF · ${receipts.length} receipts',
+            fileName: fileName,
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _pdfBusy = false;
+          _pdfProgress = '';
+        });
+      }
+    }
+  }
+
+  Future<void> _openPayFilterSheet() async {
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return Container(
+          width: double.infinity,
+          decoration: const BoxDecoration(
+            color: Color(0xFFFFF8EA),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+            boxShadow: [
+              BoxShadow(
+                color: Color(0x337B1717),
+                blurRadius: 24,
+                offset: Offset(0, -4),
+              ),
+            ],
+          ),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 42,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: const Color(0x66D4A017),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Filter by payment',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.headerDeep,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _FilterChip(
+                        label: 'All',
+                        selected: _payFilter == 'all',
+                        selectedBg: AppColors.header,
+                        selectedFg: Colors.white,
+                        onTap: () => Navigator.pop(ctx, 'all'),
+                      ),
+                      _FilterChip(
+                        label: 'Cash',
+                        selected: _payFilter == 'રોકડા',
+                        selectedBg: const Color(0xFFE65100),
+                        selectedFg: Colors.white,
+                        idleBg: const Color(0xFFFFF3E0),
+                        idleFg: const Color(0xFFE65100),
+                        idleBorder: const Color(0xFFFFCC80),
+                        onTap: () => Navigator.pop(ctx, 'રોકડા'),
+                      ),
+                      _FilterChip(
+                        label: 'Cheque',
+                        selected: _payFilter == 'ચેક',
+                        selectedBg: const Color(0xFF1565C0),
+                        selectedFg: Colors.white,
+                        idleBg: const Color(0xFFE3F2FD),
+                        idleFg: const Color(0xFF1565C0),
+                        idleBorder: const Color(0xFF90CAF9),
+                        onTap: () => Navigator.pop(ctx, 'ચેક'),
+                      ),
+                      _FilterChip(
+                        label: 'UPI',
+                        selected: _payFilter == 'UPI',
+                        selectedBg: const Color(0xFF2E7D32),
+                        selectedFg: Colors.white,
+                        idleBg: const Color(0xFFE8F5E9),
+                        idleFg: const Color(0xFF2E7D32),
+                        idleBorder: const Color(0xFFA5D6A7),
+                        onTap: () => Navigator.pop(ctx, 'UPI'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    if (selected == null || !mounted) return;
+    setState(() => _payFilter = selected);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<AppStore>();
+    final all = store.receipts;
+    final q = _query.trim().toLowerCase();
+    final isPhoneQuery = RegExp(r'^[0-9+\s()\-]+$').hasMatch(q);
+    final phoneQuery = isPhoneQuery ? q.replaceAll(RegExp(r'[^0-9]'), '') : '';
+    final receipts = all.where((r) {
+      if (_payFilter != 'all' && r.payMode != _payFilter) return false;
+      if (q.isEmpty || r.name.toLowerCase().contains(q)) return true;
+      if (phoneQuery.isEmpty) return false;
+      final mobile = r.whatsapp.replaceAll(RegExp(r'[^0-9]'), '');
+      if (mobile.isEmpty) return false;
+      return mobile.contains(phoneQuery) ||
+          normalizeWhatsappPhone(mobile).contains(phoneQuery);
+    }).toList(growable: false);
+    final totalCount = receipts.length;
+    final totalAmount =
+        receipts.fold<double>(0, (sum, r) => sum + r.amount);
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _search,
+                  onChanged: (v) => setState(() => _query = v),
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    hintText: 'Search by name or mobile…',
+                    prefixIcon: const Icon(
+                      Icons.search_rounded,
+                      color: AppColors.muted,
+                    ),
+                    suffixIcon: _query.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Clear',
+                            onPressed: () {
+                              _search.clear();
+                              setState(() => _query = '');
+                            },
+                            icon: const Icon(Icons.close_rounded, size: 20),
+                          ),
+                    filled: true,
+                    fillColor: Colors.white,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide:
+                          const BorderSide(color: Color(0x33D4A017)),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide:
+                          const BorderSide(color: Color(0x33D4A017)),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(
+                        color: AppColors.accent,
+                        width: 1.5,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Material(
+                color: _filterActive
+                    ? AppColors.header
+                    : Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  onTap: _openPayFilterSheet,
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    width: 48,
+                    height: 48,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: _filterActive
+                            ? AppColors.header
+                            : const Color(0x33D4A017),
+                      ),
+                    ),
+                    child: Icon(
+                      Icons.filter_list_rounded,
+                      color: _filterActive
+                          ? Colors.white
+                          : AppColors.headerDeep,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (_filterActive)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Showing: $_filterLabel',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.muted,
+                ),
+              ),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Row(
+            children: [
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE8F0FE),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFF90CAF9)),
+                ),
+                child: Text(
+                  '$totalCount receipt${totalCount == 1 ? '' : 's'}',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF1565C0),
+                  ),
+                ),
+              ),
+              const Spacer(),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF3D6),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFFD4A017)),
+                ),
+                child: Text(
+                  'Total ${formatInr(totalAmount)}',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.headerDeep,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: all.isEmpty
+              ? const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text(
+                      'No receipts yet.\nCreate one from New form.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppColors.muted, fontSize: 16),
+                    ),
+                  ),
+                )
+              : receipts.isEmpty
+                  ? const Center(
+                      child: Text(
+                        'No matching receipts found.',
+                        style: TextStyle(color: AppColors.muted),
+                      ),
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                      itemCount: receipts.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
+                      itemBuilder: (context, i) {
+                        final r = receipts[i];
+                        return _PremiumReceiptCard(
+                          receipt: r,
+                          canEdit: store.canEdit,
+                          canDelete: store.canDelete,
+                          onView: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    ReceiptViewScreen(receiptId: r.id),
+                              ),
+                            );
+                          },
+                          onEdit: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    ReceiptFormScreen(editId: r.id),
+                              ),
+                            );
+                          },
+                          onDelete: () => _confirmDelete(context, store, r),
+                        );
+                      },
+                    ),
+        ),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed:
+                    _pdfBusy || receipts.isEmpty
+                        ? null
+                        : () => _generatePdf(receipts),
+                icon: _pdfBusy
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.picture_as_pdf_rounded, size: 20),
+                label: Text(
+                  _pdfBusy
+                      ? 'Generating… $_pdfProgress'
+                      : 'Generate PDF',
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _confirmDelete(
+    BuildContext context,
+    AppStore store,
+    Receipt r,
+  ) async {
+    final ok = await showPremiumConfirmSheet(
+      context,
+      title: 'Delete receipt?',
+      message:
+          'Delete receipt ${r.receiptNo} (${r.name})?\nThis cannot be undone.',
+      confirmLabel: 'Delete',
+      icon: Icons.delete_outline_rounded,
+      destructive: true,
+    );
+    if (ok != true || !context.mounted) return;
+    try {
+      await store.deleteReceipt(r.id);
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    }
+  }
+}
+
+Future<void> _showReceiptActions(
+  BuildContext context, {
+  required bool canEdit,
+  required bool canDelete,
+  required VoidCallback onView,
+  required VoidCallback onEdit,
+  required VoidCallback onDelete,
+}) async {
+  final action = await showModalBottomSheet<String>(
+    context: context,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) {
+      return Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(
+          color: Color(0xFFFFF8EA),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+          boxShadow: [
+            BoxShadow(
+              color: Color(0x337B1717),
+              blurRadius: 24,
+              offset: Offset(0, -4),
+            ),
+          ],
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 42,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0x66D4A017),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'Receipt options',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.headerDeep,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _ActionTile(
+                  icon: Icons.visibility_outlined,
+                  label: 'View',
+                  color: AppColors.headerDeep,
+                  onTap: () => Navigator.pop(ctx, 'view'),
+                ),
+                if (canEdit) ...[
+                  const SizedBox(height: 8),
+                  _ActionTile(
+                    icon: Icons.edit_outlined,
+                    label: 'Edit',
+                    color: const Color(0xFF1565C0),
+                    onTap: () => Navigator.pop(ctx, 'edit'),
+                  ),
+                ],
+                if (canDelete) ...[
+                  const SizedBox(height: 8),
+                  _ActionTile(
+                    icon: Icons.delete_outline_rounded,
+                    label: 'Delete',
+                    color: const Color(0xFFB71C1C),
+                    onTap: () => Navigator.pop(ctx, 'delete'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+  if (action == 'view') onView();
+  if (action == 'edit') onEdit();
+  if (action == 'delete') onDelete();
+}
+
+class _ActionTile extends StatelessWidget {
+  const _ActionTile({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0x44D4A017)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, size: 20, color: color),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
+              ),
+              const Spacer(),
+              Icon(Icons.chevron_right_rounded, color: color.withValues(alpha: 0.5)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PremiumReceiptCard extends StatelessWidget {
+  const _PremiumReceiptCard({
+    required this.receipt,
+    required this.canEdit,
+    required this.canDelete,
+    required this.onView,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  final Receipt receipt;
+  final bool canEdit;
+  final bool canDelete;
+  final VoidCallback onView;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = receipt;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onView,
+        borderRadius: BorderRadius.circular(14),
+        child: Ink(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x147B1717),
+                blurRadius: 10,
+                offset: Offset(0, 3),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: Stack(
+              children: [
+                Positioned(
+                  right: -20,
+                  bottom: -28,
+                  child: Transform.rotate(
+                    angle: -0.35,
+                    child: Container(
+                      width: 100,
+                      height: 64,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(60),
+                        gradient: const LinearGradient(
+                          colors: [
+                            Color(0x00D4A017),
+                            Color(0x44D4A017),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 10, 6, 10),
+                  child: Row(
+                    children: [
+                      _ReceiptBadge(number: r.receiptNo),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              r.name.isEmpty ? '—' : r.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF1A2A40),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    r.date,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF2A3340),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                _AmountChip(amount: r.amount),
+                                if (r.village.trim().isNotEmpty) ...[
+                                  const SizedBox(width: 5),
+                                  Flexible(child: _CityChip(city: r.village)),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Text.rich(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: 'Created by: ',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: AppColors.muted,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text: r.creatorLabel,
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.header,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          _PayModeChip(payMode: r.payMode),
+                          const SizedBox(height: 6),
+                          Material(
+                            color: const Color(0xFFFFF1D0),
+                            shape: const CircleBorder(),
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: () => _showReceiptActions(
+                                context,
+                                canEdit: canEdit,
+                                canDelete: canDelete,
+                                onView: onView,
+                                onEdit: onEdit,
+                                onDelete: onDelete,
+                              ),
+                              child: const SizedBox(
+                                width: 30,
+                                height: 30,
+                                child: Icon(
+                                  Icons.more_vert_rounded,
+                                  size: 16,
+                                  color: AppColors.headerDeep,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.selected,
+    required this.selectedBg,
+    required this.selectedFg,
+    required this.onTap,
+    this.idleBg = Colors.white,
+    this.idleFg = AppColors.headerDeep,
+    this.idleBorder = const Color(0x33D4A017),
+  });
+
+  final String label;
+  final bool selected;
+  final Color selectedBg;
+  final Color selectedFg;
+  final Color idleBg;
+  final Color idleFg;
+  final Color idleBorder;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? selectedBg : idleBg,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: selected ? selectedBg : idleBorder,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              height: 1.1,
+              color: selected ? selectedFg : idleFg,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PayModeChip extends StatelessWidget {
+  const _PayModeChip({required this.payMode});
+
+  final String payMode;
+
+  @override
+  Widget build(BuildContext context) {
+    final String label;
+    final Color bg;
+    final Color fg;
+    final Color border;
+    switch (payMode) {
+      case 'ચેક':
+        label = 'Cheque';
+        bg = const Color(0xFFE3F2FD);
+        fg = const Color(0xFF1565C0);
+        border = const Color(0xFF90CAF9);
+      case 'UPI':
+        label = 'UPI';
+        bg = const Color(0xFFE8F5E9);
+        fg = const Color(0xFF2E7D32);
+        border = const Color(0xFFA5D6A7);
+      default:
+        label = 'Cash';
+        bg = const Color(0xFFFFF3E0);
+        fg = const Color(0xFFE65100);
+        border = const Color(0xFFFFCC80);
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: border),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w800,
+          color: fg,
+        ),
+      ),
+    );
+  }
+}
+
+class _AmountChip extends StatelessWidget {
+  const _AmountChip({required this.amount});
+
+  final num amount;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFFFFF8E6),
+            Color(0xFFF8E6B0),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: const Color(0x88D4A017)),
+      ),
+      child: Text(
+        formatInr(amount),
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+          color: AppColors.headerDeep,
+          letterSpacing: 0.1,
+        ),
+      ),
+    );
+  }
+}
+
+class _CityChip extends StatelessWidget {
+  const _CityChip({required this.city});
+
+  final String city;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF3E8D2),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: const Color(0x66B8860B)),
+      ),
+      child: Text(
+        city.trim(),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+          color: AppColors.headerDeep,
+        ),
+      ),
+    );
+  }
+}
+
+class _ReceiptBadge extends StatelessWidget {
+  const _ReceiptBadge({required this.number});
+
+  final String number;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 46,
+      height: 46,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: const SweepGradient(
+          colors: [
+            Color(0xFFD4A017),
+            Color(0xFFF0D278),
+            Color(0xFFB8860B),
+            Color(0xFFD4A017),
+          ],
+        ),
+      ),
+      padding: const EdgeInsets.all(2.5),
+      child: Container(
+        alignment: Alignment.center,
+        decoration: const BoxDecoration(
+          color: AppColors.header,
+          shape: BoxShape.circle,
+        ),
+        child: Text(
+          number,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>વિશ્વકર્મા ફાઉન્ડેશન — પહોંચ સિસ્ટમ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Vadodara:wght@400;500;600;700&family=Noto+Serif+Gujarati:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="demoBanner" class="banner-demo hidden">
+    <strong>ડેમો મોડ:</strong> હજુ ફાયરબેઝ કૉન્ફિગ નથી — ડેટા આ બ્રાઉઝરમાં સાચવાય છે.
+    શેર્ડ સીરિયલ આ ડિવાઇસ પર કામ કરશે. વાસ્તવિક મલ્ટી-યુઝર માટે
+    <code>js/firebase-config.js</code>માં ફાયરબેઝ કી મૂકો.
+  </div>
+
+  <!-- SETUP (first admin) -->
+  <section id="viewSetup" class="hidden">
+    <div class="topbar"><h1>પ્રથમ એડમિન સેટઅપ</h1></div>
+    <div class="card">
+      <div class="card-head">
+        <h2>વિશ્વકર્મા ફાઉન્ડેશન</h2>
+        <p>પ્રથમ એડમિન એકાઉન્ટ બનાવો — સંપૂર્ણ પરવાનગી</p>
+      </div>
+      <form class="card-body" id="setupForm">
+        <div class="form-group">
+          <label for="setupEmail">એડમિન ઈમેઈલ</label>
+          <input id="setupEmail" type="email" required placeholder="admin@example.com" />
+        </div>
+        <div class="form-group">
+          <label for="setupPassword">પાસવર્ડ</label>
+          <input id="setupPassword" type="password" required minlength="6" />
+        </div>
+        <div class="form-group">
+          <label for="setupPassword2">પાસવર્ડ ફરી લખો</label>
+          <input id="setupPassword2" type="password" required minlength="6" />
+        </div>
+        <p class="error" id="setupError"></p>
+        <button type="submit" class="btn btn-primary">એડમિન બનાવો →</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- LOGIN -->
+  <section id="viewLogin" class="hidden">
+    <div class="topbar"><h1>લૉગિન</h1></div>
+    <div class="card">
+      <div class="card-head">
+        <h2>વિશ્વકર્મા ફાઉન્ડેશન</h2>
+        <p>એડમિન / સ્ટાફ લૉગિન</p>
+      </div>
+      <form class="card-body" id="loginForm">
+        <div class="form-group">
+          <label for="loginEmail">ઈમેઈલ</label>
+          <input id="loginEmail" type="email" required autocomplete="username" />
+        </div>
+        <div class="form-group">
+          <label for="loginPassword">પાસવર્ડ</label>
+          <input id="loginPassword" type="password" required autocomplete="current-password" />
+        </div>
+        <div class="form-group">
+          <label>કૅપ્ચા</label>
+          <div class="captcha-box">
+            <span class="captcha-code" id="captchaCode">————</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnRefreshCaptcha">↻</button>
+          </div>
+          <input id="loginCaptcha" type="text" required placeholder="ઉપરનો કોડ લખો" style="margin-top:8px" autocomplete="off" />
+        </div>
+        <p class="error" id="loginError"></p>
+        <button type="submit" class="btn btn-primary">લૉગિન</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- APP -->
+  <section id="viewApp" class="hidden">
+    <div class="topbar">
+      <div>
+        <h1>વિશ્વકર્મા ફાઉન્ડેશન</h1>
+        <div class="user-chip" id="userChip"></div>
+      </div>
+      <div class="nav-actions">
+        <button type="button" class="btn btn-secondary" id="btnAdmin">એડમિન પૅનલ</button>
+        <button type="button" class="btn btn-secondary" id="btnLogout">લૉગઆઉટ</button>
+      </div>
+    </div>
+
+    <div class="card wide">
+      <div class="card-body">
+        <div class="tabs">
+          <button type="button" class="tab active" data-tab="list">પહોંચ</button>
+          <button type="button" class="tab" data-tab="form" id="tabForm">નવું ફોર્મ</button>
+          <button type="button" class="tab hidden" data-tab="sign" id="tabSign">સહી</button>
+          <button type="button" class="tab hidden" data-tab="admin" id="tabAdminBtn">એડમિન</button>
+        </div>
+
+        <!-- LIST -->
+        <div class="panel active" id="panelList">
+          <div id="receiptList"></div>
+        </div>
+
+        <!-- FORM -->
+        <div class="panel" id="panelForm">
+          <h3 id="formTitle" style="margin-bottom:10px;color:var(--header-deep)">નવી પહોંચ</h3>
+          <form id="entryForm">
+            <div class="form-meta" style="margin-bottom:14px">
+              <div>પહોંચ નંબર: <strong id="previewReceiptNo">0001</strong></div>
+              <div>તારીખ: <strong id="previewDate">—</strong></div>
+            </div>
+            <div class="form-group">
+              <label for="fName">શ્રીમાન / નામ *</label>
+              <input id="fName" type="text" required placeholder="દાતાનું નામ" />
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="fVillage">ગામ / શહેર</label>
+                <input id="fVillage" type="text" />
+              </div>
+              <div class="form-group">
+                <label for="fAmount">રૂપિયા *</label>
+                <input id="fAmount" type="number" min="1" step="1" required />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="fPayMode">ચુકવણી</label>
+                <select id="fPayMode">
+                  <option value="રોકડા">રોકડા</option>
+                  <option value="ચેક">ચેક</option>
+                  <option value="UPI">UPI / ઓનલાઇન</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="fCheque">ચેક / રેફ નં.</label>
+                <input id="fCheque" type="text" />
+              </div>
+            </div>
+            <p class="error" id="formError"></p>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">સાચવો / આગળ →</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- SIGNATURE PAD -->
+        <div class="panel" id="panelSign">
+          <h3 style="margin-bottom:8px;color:var(--header-deep)">સહી પૅડ</h3>
+          <p class="hint" style="margin-bottom:10px">માઉસ / ટચથી સહી કરો. સાચવ્યા પછી તમે બનાવેલી પહોંચ પર આ સહી આવશે.</p>
+          <img id="sigSavedPreview" class="sig-preview hidden" alt="સાચવેલી સહી" style="margin-bottom:10px" />
+          <canvas id="sigPad" width="560" height="180" style="width:100%;max-width:560px;height:180px;border:2px solid var(--header);border-radius:10px;background:#fff;touch-action:none;display:block"></canvas>
+          <p class="error" id="signMsg" style="margin-top:8px"></p>
+          <div class="form-actions" style="margin-top:10px;max-width:560px">
+            <button type="button" class="btn btn-primary" id="btnSavePad">સહી સાચવો</button>
+            <button type="button" class="btn btn-secondary" id="btnClearPad">પૅડ સાફ કરો</button>
+            <button type="button" class="btn btn-danger" id="btnRemoveSig">સાચવેલી કાઢો</button>
+          </div>
+        </div>
+
+        <!-- ADMIN -->
+        <div class="panel" id="panelAdmin">
+          <p id="adminMsg" class="ok"></p>
+          <p class="hint" style="margin-bottom:12px">
+            આગામી પહોંચ નંબર: <strong id="adminNextNo">0001</strong>
+            — એડમિન અને સ્ટાફ બંને આ જ કાઉન્ટરથી નંબર લેશે (૦૦૦૧, ૦૦૦૨, ૦૦૦૩…).
+          </p>
+          <p class="hint" style="margin-bottom:12px">
+            સહી: «સહી» ટૅબ પર પૅડથી દોરીને સાચવો. સ્ટાફને સહીની પરવાનગી આપો તો તેમને પણ પૅડ મળશે.
+          </p>
+
+          <div>
+            <h3 style="margin-bottom:10px;color:var(--header-deep)">QR કોડ</h3>
+            <div class="form-group">
+              <label for="adminQrText">QR ટેક્સ્ટ / લિંક (બેંક / વેબસાઈટ)</label>
+              <textarea id="adminQrText" rows="3" placeholder="એક્સિસ બેંક વિગતો અથવા વેબસાઈટ URL"></textarea>
+            </div>
+            <div id="adminQrPreview" class="qr-preview"></div>
+            <div class="form-actions" style="margin-top:10px">
+              <button type="button" class="btn btn-primary btn-sm" id="btnSaveQr">QR બનાવો અને સાચવો</button>
+            </div>
+          </div>
+
+          <hr style="margin:18px 0;border:none;border-top:1px solid #c5d8dd" />
+
+          <h3 style="margin-bottom:10px;color:var(--header-deep)">કૅપ્ચા બનાવો</h3>
+          <div class="captcha-box" style="margin-bottom:8px">
+            <span class="captcha-code" id="adminCaptchaPreview">————</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnGenCaptchaAdmin">કૅપ્ચા બનાવો</button>
+          </div>
+          <p class="hint">લૉગિન પર દર વખતે નવો કૅપ્ચા આવે છે. આ બટન ટેસ્ટ / ફરી બનાવવા માટે છે.</p>
+
+          <hr style="margin:18px 0;border:none;border-top:1px solid #c5d8dd" />
+
+          <h3 style="margin-bottom:10px;color:var(--header-deep)">યુઝર ઉમેરો (ઈમેઈલ)</h3>
+          <form id="addUserForm">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="newUserEmail">ઈમેઈલ</label>
+                <input id="newUserEmail" type="email" required />
+              </div>
+              <div class="form-group">
+                <label for="newUserPassword">કામચલાઉ પાસવર્ડ</label>
+                <input id="newUserPassword" type="text" required minlength="6" placeholder="યુઝરને કહી દેવો" />
+              </div>
+            </div>
+            <div style="display:flex;gap:16px;flex-wrap:wrap;margin:8px 0 12px">
+              <label class="check-row"><input id="permCreate" type="checkbox" checked /> ફોર્મ ભરવું (બનાવો)</label>
+              <label class="check-row"><input id="permEdit" type="checkbox" /> સંપાદન</label>
+              <label class="check-row"><input id="permDelete" type="checkbox" /> કાઢી નાખો</label>
+              <label class="check-row"><input id="permSign" type="checkbox" /> સહી</label>
+            </div>
+            <button type="submit" class="btn btn-primary">યુઝર ઉમેરો</button>
+          </form>
+
+          <h3 style="margin:18px 0 10px;color:var(--header-deep)">યુઝર્સ અને પરવાનગી</h3>
+          <div id="usersTable"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RECEIPT -->
+  <section id="viewReceipt" class="hidden">
+    <div class="topbar no-print">
+      <h1>પહોંચ તૈયાર</h1>
+      <div class="toolbar-actions">
+        <button type="button" class="btn btn-secondary" id="btnBackApp">← પાછા</button>
+        <button type="button" class="btn btn-primary" id="btnPrint">પ્રિન્ટ / PDF</button>
+      </div>
+    </div>
+
+    <article class="receipt" id="receipt">
+      <header class="r-header">
+        <div class="r-header-top">
+          <span>ટ્રસ્ટ રજી. નં. : ઇ-૧૪૩૧ / મોરબી. તા. ૯-૨-૨૦૧૮</span>
+          <span>PAN No. : AACTV6816B</span>
+        </div>
+        <h2 class="org-title">વિશ્વકર્મા ફાઉન્ડેશન</h2>
+        <div class="org-meta">
+          <div>લાતી પ્લોટ-૨, અમર ચોક, ગુજરાત રોલીંગ શટર્સની બાજુમાં, મોરબી. મો. : +૯૧ ૯૯૭૯૦ ૧૭૯૭૧</div>
+          <div>ઈમેઈલ : vishwakarmafoundationmorbi@gmail.com</div>
+        </div>
+      </header>
+
+      <div class="r-body">
+        <div class="row row-center">
+          <div class="left">
+            <span class="label">પહોંચ નંબર :</span>
+            <span class="value value-sm" id="rReceiptNo">0001</span>
+          </div>
+          <div class="badge-wrap"><span class="receipt-badge">પહોંચ</span></div>
+          <div class="right">
+            <span class="label">તારીખ :</span>
+            <span class="value value-sm" id="rDate">—</span>
+          </div>
+        </div>
+        <div class="row">
+          <span class="label">શ્રીમાન,</span>
+          <span class="value value-lg" id="rName">—</span>
+          <span class="label">ગામ :</span>
+          <span class="value value-md" id="rVillage">—</span>
+        </div>
+        <div class="row">
+          <span class="label">આપના તરફથી રૂા.</span>
+          <span class="value value-md" id="rAmount">—</span>
+          <span class="label">અંકે રૂા.</span>
+          <span class="value value-lg" id="rAmountWords">—</span>
+        </div>
+        <div class="row">
+          <span class="label">આજ રોજ રોકડા / ચેક નં.</span>
+          <span class="value value-md" id="rPayMode">—</span>
+          <span class="value value-md" id="rCheque">—</span>
+        </div>
+        <div class="row"><span class="thanks">થી મળ્યા છે. જે બદલ આપનો આભાર.</span></div>
+        <p class="for-org">ફોર, વિશ્વકર્મા ફાઉન્ડેશન-મોરબી</p>
+      </div>
+
+      <div class="r-footer">
+        <div>
+          <div class="rupee-row">
+            <div class="rupee-circle">રૂા.</div>
+            <div class="amount-display" id="rAmountBox">—</div>
+          </div>
+          <p class="cheque-note">ચેક સ્વીકારાયે જમા કરવામાં આવશે.</p>
+        </div>
+        <div class="bank-box">
+          <h3>ટ્રસ્ટ એકાઉન્ટ વિગતો</h3>
+          <div><strong>બેંક :</strong> એક્સિસ બેંક - મોરબી બ્રાન્ચ</div>
+          <div><strong>એ/સી નામ :</strong> Vishwakarma Foundation</div>
+          <div><strong>એ/સી નં. :</strong> 925020035881131</div>
+          <div><strong>IFSC કોડ :</strong> UTIB0000662</div>
+        </div>
+        <div class="sign-box">
+          <img id="rSignature" class="sign-img hidden" alt="સહી" />
+          <div id="rSignLine" class="sign-line"></div>
+          <div class="sign-label">ટ્રસ્ટીશ્રી / મેનેજરશ્રી</div>
+        </div>
+      </div>
+      <div class="page-mark">આગળ</div>
+    </article>
+  </section>
+
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "55200649581",
+    "project_id": "vishvakarma-foundation",
+    "storage_bucket": "vishvakarma-foundation.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:55200649581:android:d1143cc377e42ab2fc4a64",
+        "android_client_info": {
+          "package_name": "com.luhar.vishvakrmafoundation"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "55200649581-trefihoshki293t2bkartulajspda1uo.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBrdAMx3jjlHF0v42AFszIwKgekpyaeDDw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "55200649581-trefihoshki293t2bkartulajspda1uo.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
