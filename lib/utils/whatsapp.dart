@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:whatsapp_share_plus/whatsapp_share_plus.dart';
 
@@ -39,6 +40,76 @@ bool looksLikeWhatsappPhone(String raw) {
   return normalizeWhatsappPhone(raw).isNotEmpty;
 }
 
+/// Wait until the slip (logo, signature, layout) has painted.
+Future<void> waitForSlipReady() async {
+  await WidgetsBinding.instance.endOfFrame;
+  await Future<void>.delayed(const Duration(milliseconds: 350));
+  await WidgetsBinding.instance.endOfFrame;
+}
+
+/// Confirms the PNG exists and is fully written before WhatsApp opens.
+Future<void> assertShareFileReady(File file) async {
+  for (var i = 0; i < 8; i++) {
+    if (await file.exists()) {
+      final len = await file.length();
+      if (len > 100) return;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+  }
+  throw Exception('Receipt image is not ready yet. Try again.');
+}
+
+class WhatsappPreparingOverlay extends StatelessWidget {
+  const WhatsappPreparingOverlay({super.key, this.label = 'Preparing receipt…'});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned.fill(
+      child: AbsorbPointer(
+        child: ColoredBox(
+          color: const Color(0x99000000),
+          child: Center(
+            child: Material(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(22, 18, 22, 18),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: CircularProgressIndicator(strokeWidth: 2.6),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'WhatsApp will open after the slip is ready.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12.5, color: Colors.black54),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Shares [path] to WhatsApp (with [phoneRaw] when set).
 Future<void> shareImageOnWhatsapp({
   required String text,
@@ -53,7 +124,8 @@ Future<void> shareImageOnWhatsapp({
     throw Exception('Enter a valid WhatsApp number.');
   }
 
-  final installed = await WhatsAppShare.isInstalled();
+  final installed = await WhatsAppShare.isInstalled() ||
+      await WhatsAppShare.isInstalled(target: WhatsAppTarget.business);
   if (!installed) {
     throw Exception('WhatsApp is not installed.');
   }

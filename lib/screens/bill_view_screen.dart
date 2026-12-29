@@ -458,6 +458,8 @@ class _BillViewScreenState extends State<BillViewScreen> {
   }
 
   Future<File> _captureBillPng(Bill b) async {
+    await waitForSlipReady();
+    if (!mounted) throw Exception('Bill image is not ready.');
     final boundary = _boundaryKey.currentContext?.findRenderObject()
         as RenderRepaintBoundary?;
     if (boundary == null) {
@@ -468,7 +470,8 @@ class _BillViewScreenState extends State<BillViewScreen> {
     if (bytes == null) throw Exception('Failed to create image.');
     final dir = await getTemporaryDirectory();
     final file = File('${dir.path}/bill_${b.billNo}.png');
-    await file.writeAsBytes(bytes.buffer.asUint8List());
+    await file.writeAsBytes(bytes.buffer.asUint8List(), flush: true);
+    await assertShareFileReady(file);
     return file;
   }
 
@@ -490,7 +493,6 @@ class _BillViewScreenState extends State<BillViewScreen> {
 
   Future<void> _shareBill(Bill b) async {
     if (_sharing) return;
-    setState(() => _sharing = true);
     try {
       final chosen = await _askWhatsappNumber();
       if (chosen == null) return;
@@ -506,6 +508,9 @@ class _BillViewScreenState extends State<BillViewScreen> {
         );
         return;
       }
+
+      if (!mounted) return;
+      setState(() => _sharing = true);
 
       final file = await _captureBillPng(b);
       final text =
@@ -552,7 +557,9 @@ class _BillViewScreenState extends State<BillViewScreen> {
 
     final isAdmin = store.currentUser?.isAdmin == true;
 
-    return Scaffold(
+    return Stack(
+      children: [
+        Scaffold(
       backgroundColor: const Color(0xFFF5E6C4),
       appBar: AppBar(
         title: Text('Bill ${bill.billNo}'),
@@ -766,6 +773,10 @@ class _BillViewScreenState extends State<BillViewScreen> {
           ),
         ),
       ),
+        ),
+        if (_sharing)
+          const WhatsappPreparingOverlay(label: 'Preparing bill…'),
+      ],
     );
   }
 }

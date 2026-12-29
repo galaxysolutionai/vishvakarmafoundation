@@ -2,6 +2,7 @@ package com.luhar.vishvakrmafoundation
 
 import android.content.ClipData
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
@@ -37,28 +38,16 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun shareReceipt(phone: String, path: String, text: String) {
-        val whatsapp = "com.whatsapp"
+        val whatsapp = resolveWhatsappPackage()
+            ?: throw IllegalStateException("WhatsApp is not installed.")
         val source = File(path)
-        // Reuse the existing sharing provider, which only exposes this cache directory.
-        val root = File(cacheDir, "whatsapp_share_plus")
-        root.listFiles()?.forEach {
-            if (it.name.startsWith("receipt_") &&
-                System.currentTimeMillis() - it.lastModified() > 60 * 60 * 1000L) {
-                it.deleteRecursively()
-            }
+        require(source.exists() && source.length() > 100L) {
+            "Receipt image is not ready yet. Try again."
         }
-        val dir = File(root, "receipt_${UUID.randomUUID()}")
-        if (!dir.mkdirs()) throw IllegalStateException("Could not prepare receipt image.")
-        val destination = File(dir, source.name)
-        source.copyTo(destination, overwrite = true)
-        val uri = FileProvider.getUriForFile(
-            this,
-            "$packageName.whatsapp_share_plus.fileprovider",
-            destination
-        )
+        val uri = stageReceiptImage(path)
         grantUriPermission(whatsapp, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
 
-        // One intent only — opening chat separately then sharing caused WhatsApp twice.
+        // One WhatsApp launch only, after the receipt file is fully staged.
         val share = Intent(Intent.ACTION_SEND).apply {
             type = "image/png"
             setPackage(whatsapp)
@@ -68,8 +57,43 @@ class MainActivity : FlutterActivity() {
             clipData = ClipData.newRawUri(null, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-
         startActivity(share)
+    }
+
+    private fun stageReceiptImage(path: String): Uri {
+        val source = File(path)
+        val root = File(cacheDir, "whatsapp_share_plus")
+        root.listFiles()?.forEach {
+            if (it.name.startsWith("receipt_") &&
+                System.currentTimeMillis() - it.lastModified() > 60 * 60 * 1000L
+            ) {
+                it.deleteRecursively()
+            }
+        }
+        val dir = File(root, "receipt_${UUID.randomUUID()}")
+        if (!dir.mkdirs()) throw IllegalStateException("Could not prepare receipt image.")
+        val destination = File(dir, source.name)
+        source.copyTo(destination, overwrite = true)
+        require(destination.exists() && destination.length() > 100L) {
+            "Could not prepare receipt image."
+        }
+        return FileProvider.getUriForFile(
+            this,
+            "$packageName.whatsapp_share_plus.fileprovider",
+            destination
+        )
+    }
+
+    private fun resolveWhatsappPackage(): String? {
+        val pm = packageManager
+        for (pkg in listOf("com.whatsapp", "com.whatsapp.w4b")) {
+            try {
+                pm.getPackageInfo(pkg, 0)
+                return pkg
+            } catch (_: PackageManager.NameNotFoundException) {
+            }
+        }
+        return null
     }
 
     /** India 10-digit mobiles → prefix 91; keeps digits only. */

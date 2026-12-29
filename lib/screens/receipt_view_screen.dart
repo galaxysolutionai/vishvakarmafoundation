@@ -41,6 +41,8 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen> {
   }
 
   Future<File> _captureReceiptPng(Receipt r) async {
+    await waitForSlipReady();
+    if (!mounted) throw Exception('Receipt image is not ready.');
     final boundary = _boundaryKey.currentContext?.findRenderObject()
         as RenderRepaintBoundary?;
     if (boundary == null) {
@@ -51,7 +53,8 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen> {
     if (bytes == null) throw Exception('Failed to create image.');
     final dir = await getTemporaryDirectory();
     final file = File('${dir.path}/pahonch_${r.receiptNo}.png');
-    await file.writeAsBytes(bytes.buffer.asUint8List());
+    await file.writeAsBytes(bytes.buffer.asUint8List(), flush: true);
+    await assertShareFileReady(file);
     return file;
   }
 
@@ -73,7 +76,6 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen> {
 
   Future<void> _shareWhatsapp(Receipt r) async {
     if (_sharing) return;
-    setState(() => _sharing = true);
     try {
       String? phoneRaw = r.whatsapp.trim();
       if (phoneRaw.isEmpty) {
@@ -91,6 +93,9 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen> {
         );
         return;
       }
+
+      if (!mounted) return;
+      setState(() => _sharing = true);
 
       final file = await _captureReceiptPng(r);
       final text =
@@ -127,7 +132,9 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen> {
       );
     }
 
-    return Scaffold(
+    return Stack(
+      children: [
+        Scaffold(
       backgroundColor: const Color(0xFFF5E6C4),
       appBar: AppBar(
         title: Text('Receipt ${r.receiptNo}'),
@@ -231,6 +238,9 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen> {
           ),
         ),
       ),
+        ),
+        if (_sharing) const WhatsappPreparingOverlay(),
+      ],
     );
   }
 }
@@ -323,14 +333,14 @@ class ReceiptSlip extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: const Color(0xFFFFF1D0),
-            border: Border.all(color: AppColors.header, width: 2),
+            border: Border.all(color: AppColors.header, width: 3.5),
           ),
           child: Padding(
-            padding: const EdgeInsets.all(5),
+            padding: const EdgeInsets.all(8),
             child: Container(
               color: const Color(0xFFFFF1D0),
               foregroundDecoration: BoxDecoration(
-                border: Border.all(color: _line, width: 2),
+                border: Border.all(color: _line, width: 3.5),
               ),
               child: Column(
             mainAxisSize: MainAxisSize.min,
