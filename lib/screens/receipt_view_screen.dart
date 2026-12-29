@@ -325,7 +325,14 @@ class ReceiptSlip extends StatelessWidget {
             color: const Color(0xFFFFF1D0),
             border: Border.all(color: AppColors.header, width: 2),
           ),
-          child: Column(
+          child: Padding(
+            padding: const EdgeInsets.all(5),
+            child: Container(
+              color: const Color(0xFFFFF1D0),
+              foregroundDecoration: BoxDecoration(
+                border: Border.all(color: _line, width: 2),
+              ),
+              child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -468,7 +475,7 @@ class ReceiptSlip extends StatelessWidget {
                   AppInsets.pageHMedium,
                   18,
                   AppInsets.pageHMedium,
-                  8,
+                  0,
                 ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -560,7 +567,7 @@ class ReceiptSlip extends StatelessWidget {
                           color: AppColors.ink,
                         ),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 12),
                       const Align(
                         alignment: Alignment.centerRight,
                         child: Text(
@@ -580,7 +587,7 @@ class ReceiptSlip extends StatelessWidget {
                 Padding(
                   padding: EdgeInsets.fromLTRB(
                   AppInsets.pageHMedium,
-                  8,
+                  2,
                   AppInsets.pageHMedium,
                   8,
                 ),
@@ -755,6 +762,8 @@ class ReceiptSlip extends StatelessWidget {
                   ),
                 ),
             ],
+          ),
+            ),
           ),
         ),
       ),
