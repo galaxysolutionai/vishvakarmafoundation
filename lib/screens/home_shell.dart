@@ -7,7 +7,8 @@ import '../theme.dart';
 import '../widgets/premium_sheets.dart';
 import 'admin_screen.dart';
 import 'profile_screen.dart';
-import 'receipt_form_screen.dart';
+import 'bill_list_screen.dart';
+import 'new_create_screen.dart';
 import 'receipt_list_screen.dart';
 import 'signature_screen.dart';
 
@@ -49,7 +50,8 @@ class _HomeShellState extends State<HomeShell> {
 
     final pages = <Widget>[
       const ReceiptListScreen(),
-      if (store.canCreate) const ReceiptFormScreen(),
+      const BillListScreen(),
+      if (store.canCreate) const NewCreateScreen(),
       if (store.canSign) const SignatureScreen(),
       if (user.isAdmin) const AdminScreen(),
     ];
@@ -59,6 +61,11 @@ class _HomeShellState extends State<HomeShell> {
         icon: Icons.receipt_long_outlined,
         activeIcon: Icons.receipt_long_rounded,
         label: 'Receipts',
+      ),
+      const _NavItem(
+        icon: Icons.request_quote_outlined,
+        activeIcon: Icons.request_quote_rounded,
+        label: 'Bills',
       ),
       if (store.canCreate)
         const _NavItem(
@@ -202,7 +209,7 @@ class _PremiumBottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      minimum: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      minimum: EdgeInsets.fromLTRB(AppInsets.pageH, 0, AppInsets.pageH, 8),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
         decoration: BoxDecoration(

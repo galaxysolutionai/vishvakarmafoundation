@@ -121,7 +121,12 @@ class _ReceiptListScreenState extends State<ReceiptListScreen> {
           child: SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
+              padding: EdgeInsets.fromLTRB(
+              AppInsets.pageHMedium,
+              10,
+              AppInsets.pageHMedium,
+              18,
+            ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -225,7 +230,12 @@ class _ReceiptListScreenState extends State<ReceiptListScreen> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          padding: EdgeInsets.fromLTRB(
+            AppInsets.pageH,
+            12,
+            AppInsets.pageH,
+            8,
+          ),
           child: Row(
             children: [
               Expanded(
@@ -306,7 +316,12 @@ class _ReceiptListScreenState extends State<ReceiptListScreen> {
         ),
         if (_filterActive)
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+            padding: EdgeInsets.fromLTRB(
+              AppInsets.pageHMedium,
+              0,
+              AppInsets.pageHMedium,
+              6,
+            ),
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
@@ -320,7 +335,7 @@ class _ReceiptListScreenState extends State<ReceiptListScreen> {
             ),
           ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          padding: EdgeInsets.fromLTRB(AppInsets.pageH, 0, AppInsets.pageH, 8),
           child: Row(
             children: [
               Container(
@@ -385,7 +400,12 @@ class _ReceiptListScreenState extends State<ReceiptListScreen> {
                   ),
                 )
               : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                  padding: EdgeInsets.fromLTRB(
+                    AppInsets.pageH,
+                    4,
+                    AppInsets.pageH,
+                    16,
+                  ),
                   itemCount: receipts.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (context, i) {
@@ -416,7 +436,7 @@ class _ReceiptListScreenState extends State<ReceiptListScreen> {
         SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            padding: EdgeInsets.fromLTRB(AppInsets.pageH, 4, AppInsets.pageH, 8),
             child: SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
@@ -498,7 +518,12 @@ Future<void> _showReceiptActions(
         child: SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
+            padding: EdgeInsets.fromLTRB(
+            AppInsets.pageH,
+            10,
+            AppInsets.pageH,
+            18,
+          ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

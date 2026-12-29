@@ -22,7 +22,7 @@ class MainActivity : FlutterActivity() {
                 return@setMethodCallHandler
             }
             try {
-                val phone = call.argument<String>("phone").orEmpty()
+                val phone = normalizeWhatsappPhone(call.argument<String>("phone").orEmpty())
                 val path = call.argument<String>("path").orEmpty()
                 val text = call.argument<String>("text").orEmpty()
                 require(phone.isNotEmpty() && phone.all { it in '0'..'9' }) {
@@ -58,6 +58,7 @@ class MainActivity : FlutterActivity() {
         )
         grantUriPermission(whatsapp, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
 
+        // One intent only — opening chat separately then sharing caused WhatsApp twice.
         val share = Intent(Intent.ACTION_SEND).apply {
             type = "image/png"
             setPackage(whatsapp)
@@ -68,20 +69,21 @@ class MainActivity : FlutterActivity() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
 
-        // WhatsApp can ignore the recipient of an image share when no chat exists yet.
-        // Open that number's conversation first, while this app is still in the foreground.
-        try {
-            val open = Intent(
-                Intent.ACTION_VIEW,
-                Uri.parse("whatsapp://send?phone=$phone")
-            ).apply {
-                setPackage(whatsapp)
-            }
-            startActivity(open)
-        } catch (_: Exception) {
-            // Continue with the image share if the chat link cannot be opened.
-        }
-
         startActivity(share)
+    }
+
+    /** India 10-digit mobiles → prefix 91; keeps digits only. */
+    private fun normalizeWhatsappPhone(raw: String): String {
+        var digits = raw.filter { it.isDigit() }
+        if (digits.startsWith("00") && digits.length > 10) {
+            digits = digits.drop(2)
+        }
+        while (digits.length > 10 && digits.startsWith("0")) {
+            digits = digits.drop(1)
+        }
+        if (digits.length == 10 && digits.first() in '6'..'9') {
+            digits = "91$digits"
+        }
+        return digits
     }
 }

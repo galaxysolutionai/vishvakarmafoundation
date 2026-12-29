@@ -155,7 +155,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
           elevation: 0,
         ),
         body: ListView(
-          padding: EdgeInsets.fromLTRB(16, 14, 16, 24 + bottomInset),
+          padding: EdgeInsets.fromLTRB(
+            AppInsets.pageH,
+            14,
+            AppInsets.pageH,
+            24 + bottomInset,
+          ),
           children: [
           // —— Hero profile card ——
           Container(
@@ -175,7 +180,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 children: [
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.fromLTRB(20, 28, 20, 22),
+                    padding: EdgeInsets.fromLTRB(
+                      AppInsets.pageHMedium,
+                      28,
+                      AppInsets.pageHMedium,
+                      22,
+                    ),
                     decoration: const BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,

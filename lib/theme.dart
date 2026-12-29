@@ -1,5 +1,13 @@
 import 'package:flutter/material.dart';
 
+/// Screen edge insets — use for list/form page left & right padding.
+class AppInsets {
+  AppInsets._();
+
+  static const double pageH = 10;
+  static const double pageHMedium = 12;
+}
+
 class AppColors {
   /// Deep maroon
   static const header = Color(0xFF7B1717);

@@ -97,7 +97,12 @@ class _SignatureScreenState extends State<SignatureScreen> {
     final mine = store.mySignature;
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.fromLTRB(
+        AppInsets.pageH,
+        16,
+        AppInsets.pageH,
+        16,
+      ),
       children: [
         Text(
           store.currentUser?.isAdmin == true

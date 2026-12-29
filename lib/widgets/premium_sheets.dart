@@ -300,7 +300,12 @@ class _PremiumSheetScaffold extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
+          padding: EdgeInsets.fromLTRB(
+          AppInsets.pageHMedium,
+          10,
+          AppInsets.pageHMedium,
+          18,
+        ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

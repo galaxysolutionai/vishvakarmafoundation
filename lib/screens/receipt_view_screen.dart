@@ -2,12 +2,9 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
-import 'package:whatsapp_share_plus/whatsapp_share_plus.dart';
-
 import '../models/receipt.dart';
 import '../services/app_store.dart';
 import '../theme.dart';
@@ -65,7 +62,7 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen> {
       message:
           'Enter a number to send the receipt image to that chat. Leave empty to pick any contact in WhatsApp.',
       label: 'WhatsApp number',
-      hint: '9876543210',
+      hint: '9876543210 or +91…',
       initialValue: initial,
       keyboardType: TextInputType.phone,
       secondaryLabel: 'Any number',
@@ -95,43 +92,15 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen> {
         return;
       }
 
-      final installed = await WhatsAppShare.isInstalled();
-      if (!installed) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('WhatsApp is not installed.')),
-        );
-        return;
-      }
-
       final file = await _captureReceiptPng(r);
       final text =
           'વિશ્વકર્મા ફાઉન્ડેશન - મોરબી — Receipt ${r.receiptNo}\n${r.name} · ${formatInr(r.amount)}';
 
-      if (Platform.isAndroid && phone != null && phone.isNotEmpty) {
-        try {
-          await const MethodChannel('vishvakarma/whatsapp_receipt')
-              .invokeMethod<void>('shareReceipt', {
-            'phone': phone,
-            'path': file.path,
-            'text': text,
-          });
-        } on MissingPluginException {
-          await WhatsAppShare.share(
-            text: text,
-            phone: phone,
-            files: [ShareFile.fromPath(file.path)],
-          );
-        } on PlatformException catch (e) {
-          throw Exception(e.message ?? 'Could not open WhatsApp.');
-        }
-      } else {
-        await WhatsAppShare.share(
-          text: text,
-          phone: (phone == null || phone.isEmpty) ? null : phone,
-          files: [ShareFile.fromPath(file.path)],
-        );
-      }
+      await shareImageOnWhatsapp(
+        text: text,
+        imagePath: file.path,
+        phoneRaw: phoneRaw,
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -191,7 +160,12 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen> {
       body: Column(
         children: [
           const Padding(
-            padding: EdgeInsets.fromLTRB(12, 8, 12, 4),
+            padding: EdgeInsets.fromLTRB(
+              AppInsets.pageH,
+              8,
+              AppInsets.pageH,
+              4,
+            ),
             child: Text(
               'Pinch to zoom / slide · view only',
               style: TextStyle(fontSize: 12, color: AppColors.muted),
@@ -236,7 +210,7 @@ class _ReceiptViewScreenState extends State<ReceiptViewScreen> {
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          padding: EdgeInsets.fromLTRB(AppInsets.pageH, 0, AppInsets.pageH, 12),
           child: FilledButton.icon(
             onPressed: _sharing ? null : () => _shareWhatsapp(r),
             icon: _sharing
@@ -359,7 +333,12 @@ class ReceiptSlip extends StatelessWidget {
                 ColoredBox(
                   color: AppColors.header,
                   child: Container(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+                  padding: EdgeInsets.fromLTRB(
+                  AppInsets.pageHMedium,
+                  14,
+                  AppInsets.pageHMedium,
+                  16,
+                ),
                   decoration: const BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
@@ -485,7 +464,12 @@ class ReceiptSlip extends StatelessWidget {
 
                 // Body
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(22, 18, 22, 8),
+                  padding: EdgeInsets.fromLTRB(
+                  AppInsets.pageHMedium,
+                  18,
+                  AppInsets.pageHMedium,
+                  8,
+                ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -594,7 +578,12 @@ class ReceiptSlip extends StatelessWidget {
 
                 // Footer — web 3-column
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(22, 8, 22, 8),
+                  padding: EdgeInsets.fromLTRB(
+                  AppInsets.pageHMedium,
+                  8,
+                  AppInsets.pageHMedium,
+                  8,
+                ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [

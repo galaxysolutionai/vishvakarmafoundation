@@ -179,7 +179,12 @@ class _AdminScreenState extends State<AdminScreen> {
     final me = store.currentUser!;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      padding: EdgeInsets.fromLTRB(
+        AppInsets.pageH,
+        12,
+        AppInsets.pageH,
+        24,
+      ),
       children: [
         if (_message != null)
           _BannerMessage(message: _message!, ok: _ok),

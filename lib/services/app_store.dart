@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/app_user.dart';
+import '../models/bill.dart';
 import '../models/receipt.dart';
 import '../utils/amount_words.dart';
 
@@ -62,8 +63,15 @@ class AppStore extends ChangeNotifier {
 
   final Map<String, AppUser> _users = {};
   final List<Receipt> _receipts = [];
+  final List<Bill> _bills = [];
+  /// Just-created bills until Firestore snapshot catches up (or read rules lag).
+  final Map<String, Bill> _billCacheById = {};
   OrgSettings _settings = const OrgSettings();
   int _nextReceiptNo = 1;
+  int _nextBillNo = 1;
+  /// Deleted bill numbers waiting to be reused (org-wide; staff cannot scan all bills).
+  final List<int> _freedBillNos = [];
+  bool _billsSnapshotReady = false;
   AppUser? _currentUser;
   bool _ready = false;
   bool _hasAdmin = false;
@@ -76,9 +84,11 @@ class AppStore extends ChangeNotifier {
 
   StreamSubscription<User?>? _authSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _receiptsSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _billsSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _usersSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _signaturesSub;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _counterSub;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _billCounterSub;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _settingsSub;
 
   bool get ready => _ready;
@@ -88,6 +98,7 @@ class AppStore extends ChangeNotifier {
   bool get hasAdmin => _hasAdmin;
   OrgSettings get settings => _settings;
   int get nextReceiptNo => _nextReceiptNo;
+  int get nextBillNo => _nextBillNo;
 
   List<Receipt> get receipts {
     final me = _currentUser;
@@ -99,6 +110,57 @@ class AppStore extends ChangeNotifier {
     final list = [...source];
     list.sort((a, b) => b.receiptNoNum.compareTo(a.receiptNoNum));
     return list;
+  }
+
+  /// Admin: all bills. Staff: only bills where [Bill.createdBy] is their uid.
+  List<Bill> get bills {
+    final me = _currentUser;
+    Iterable<Bill> source = _bills;
+    if (me != null && !me.isAdmin) {
+      source = source.where((b) => b.createdBy == me.id);
+    }
+    final list = [...source];
+    list.sort((a, b) => b.billNoNum.compareTo(a.billNoNum));
+    return list;
+  }
+
+  bool canViewBill(Bill b) => _canAccessBill(b);
+
+  /// Admin or creator of the bill.
+  bool canModifyBill(Bill b) {
+    final me = _currentUser;
+    if (me == null) return false;
+    if (me.isAdmin) return true;
+    return b.createdBy == me.id;
+  }
+
+  /// Paid bills are view-only for staff (no edit/delete).
+  bool canEditBill(Bill b) {
+    if (!canEdit || !canModifyBill(b)) return false;
+    final me = _currentUser;
+    if (me != null && !me.isAdmin && b.isPaid) return false;
+    return true;
+  }
+
+  bool canDeleteBill(Bill b) {
+    if (!canDelete || !canModifyBill(b)) return false;
+    final me = _currentUser;
+    if (me != null && !me.isAdmin && b.isPaid) return false;
+    return true;
+  }
+
+  void _assertStaffCanChangeBillContent(Bill b) {
+    final me = _currentUser;
+    if (me != null && !me.isAdmin && b.isPaid) {
+      throw Exception('Paid bills cannot be edited or deleted.');
+    }
+  }
+
+  bool _canAccessBill(Bill b) {
+    final me = _currentUser;
+    if (me == null) return false;
+    if (me.isAdmin) return true;
+    return b.createdBy == me.id;
   }
 
   bool _canAccessReceipt(Receipt r) {
@@ -157,6 +219,37 @@ class AppStore extends ChangeNotifier {
     final gaps = reusableReceiptNos;
     if (gaps.isNotEmpty) return gaps.first;
     return _nextReceiptNo;
+  }
+
+  /// Missing bill numbers: counter `freed` list, plus admin-visible gaps after old deletes.
+  List<int> get reusableBillNos {
+    final freed = <int>{..._freedBillNos};
+    final me = _currentUser;
+    // Staff only load their own bills, so local gap scan is admin-only.
+    // Wait for the first snapshot so an empty in-memory list is not treated as gaps.
+    if (me != null && me.isAdmin && _billsSnapshotReady) {
+      final used = _bills.map((b) => b.billNoNum).toSet();
+      for (var i = 1; i < _nextBillNo; i++) {
+        if (!used.contains(i)) freed.add(i);
+      }
+    }
+    final gaps = freed.where((e) => e >= 1 && e < _nextBillNo).toList()..sort();
+    return gaps;
+  }
+
+  /// Next bill number: smallest deleted gap first, else counter (same as receipts).
+  int get upcomingBillNo {
+    final gaps = reusableBillNos;
+    if (gaps.isNotEmpty) return gaps.first;
+    return _nextBillNo;
+  }
+
+  List<int> _parseFreedNos(dynamic raw) {
+    return (raw as List?)
+            ?.map((e) => (e as num).toInt())
+            .where((e) => e >= 1)
+            .toList() ??
+        <int>[];
   }
 
   void _cacheSignature({int? sigNo, String? email, required String base64}) {
@@ -363,6 +456,10 @@ class AppStore extends ChangeNotifier {
           await _clearSessionListeners();
           _currentUser = null;
           _receipts.clear();
+          _bills.clear();
+          _billCacheById.clear();
+          _freedBillNos.clear();
+          _billsSnapshotReady = false;
           _users.clear();
           notifyListeners();
           return;
@@ -431,14 +528,18 @@ class AppStore extends ChangeNotifier {
 
   Future<void> _clearSessionListeners() async {
     await _receiptsSub?.cancel();
+    await _billsSub?.cancel();
     await _usersSub?.cancel();
     await _signaturesSub?.cancel();
     await _counterSub?.cancel();
+    await _billCounterSub?.cancel();
     await _settingsSub?.cancel();
     _receiptsSub = null;
+    _billsSub = null;
     _usersSub = null;
     _signaturesSub = null;
     _counterSub = null;
+    _billCounterSub = null;
     _settingsSub = null;
     _signatureCacheByNo.clear();
     _signatureCacheByEmail.clear();
@@ -541,6 +642,28 @@ class AppStore extends ChangeNotifier {
       notifyListeners();
     });
 
+    final me = _currentUser;
+    Query<Map<String, dynamic>> billsQuery = _db.collection('bills');
+    if (me != null && !me.isAdmin) {
+      billsQuery = billsQuery.where('createdBy', isEqualTo: me.id);
+    }
+    _billsSub = billsQuery
+        .orderBy('billNoNum', descending: true)
+        .snapshots()
+        .listen((snap) {
+      final list = snap.docs
+          .map((d) => Bill.fromJson({...d.data(), 'id': d.id}))
+          .toList();
+      for (final b in list) {
+        _billCacheById[b.id] = b;
+      }
+      _bills
+        ..clear()
+        ..addAll(list);
+      _billsSnapshotReady = true;
+      notifyListeners();
+    });
+
     _usersSub = _db.collection('users').snapshots().listen((snap) {
       _users
         ..clear()
@@ -592,6 +715,16 @@ class AppStore extends ChangeNotifier {
     _counterSub =
         _db.collection('counters').doc('receipts').snapshots().listen((doc) {
       _nextReceiptNo = (doc.data()?['next'] as int?) ?? 1;
+      notifyListeners();
+    });
+
+    _billCounterSub =
+        _db.collection('counters').doc('bills').snapshots().listen((doc) {
+      final data = doc.data();
+      _nextBillNo = (data?['next'] as int?) ?? 1;
+      _freedBillNos
+        ..clear()
+        ..addAll(_parseFreedNos(data?['freed']));
       notifyListeners();
     });
 
@@ -655,6 +788,10 @@ class AppStore extends ChangeNotifier {
           'createdAt': FieldValue.serverTimestamp(),
         });
         await _db.collection('counters').doc('receipts').set({'next': 1});
+        await _db
+            .collection('counters')
+            .doc('bills')
+            .set({'next': 1, 'freed': <int>[]});
         await _db.collection('settings').doc('org').set({
           'qrText': _settings.qrText,
         }, SetOptions(merge: true));
@@ -855,6 +992,10 @@ class AppStore extends ChangeNotifier {
     await _clearSessionListeners();
     _currentUser = null;
     _receipts.clear();
+    _bills.clear();
+    _billCacheById.clear();
+    _freedBillNos.clear();
+    _billsSnapshotReady = false;
     // Admin pehle se hai â€” Logout ke baad Login dikhe, Setup nahi
     await _markAdminExists();
     await _auth.signOut();
@@ -1182,6 +1323,241 @@ class AppStore extends ChangeNotifier {
       'createdAt': FieldValue.serverTimestamp(),
     });
     return receipt;
+  }
+
+  Future<Bill> createBill({required List<BillLineItem> items}) async {
+    if (!canCreate) throw Exception('No create permission.');
+    if (items.isEmpty) throw Exception('Add at least one item.');
+    final user = _currentUser!;
+
+    double total = 0;
+    for (final it in items) {
+      total += it.lineTotal;
+    }
+    if (total <= 0) {
+      throw Exception('Bill total must be greater than zero.');
+    }
+
+    final counterRef = _db.collection('counters').doc('bills');
+    final billRef = _db.collection('bills').doc();
+    final date = todayFormatted();
+    final creatorName = user.displayName.trim().isNotEmpty
+        ? user.displayName.trim()
+        : user.email;
+    // Includes deletes not yet stored in counter.freed (admin gap scan).
+    final localGaps = reusableBillNos;
+
+    late final int n;
+    try {
+      n = await _db.runTransaction<int>((tx) async {
+        final snap = await tx.get(counterRef);
+        final data = snap.data() ?? {};
+        final current = (data['next'] as int?) ?? 1;
+        final freed = <int>{
+          ..._parseFreedNos(data['freed']),
+          ...localGaps,
+        }.where((e) => e >= 1 && e < current).toList()
+          ..sort();
+
+        // Use smallest deleted/missing number first, then new series.
+        final int assigned;
+        if (freed.isNotEmpty) {
+          assigned = freed.removeAt(0);
+          tx.set(counterRef, {'freed': freed}, SetOptions(merge: true));
+        } else {
+          assigned = current;
+          tx.set(
+            counterRef,
+            {'next': current + 1, 'freed': freed},
+            SetOptions(merge: true),
+          );
+        }
+
+        tx.set(billRef, {
+          'billNo': padReceiptNo(assigned),
+          'billNoNum': assigned,
+          'date': date,
+          'items': items.map((e) => e.toJson()).toList(),
+          'total': total,
+          'createdBy': user.id,
+          'createdByEmail': user.email,
+          'createdByName': creatorName,
+          'createdAt': FieldValue.serverTimestamp(),
+          'paymentStatus': 'unpaid',
+        });
+        return assigned;
+      });
+    } on FirebaseException catch (e) {
+      throw Exception(
+        e.code == 'permission-denied'
+            ? 'Could not save bill — add bills rules in Firebase Console '
+                '(see firestore.rules.example).'
+            : (e.message?.isNotEmpty == true
+                ? e.message!
+                : 'Could not save bill.'),
+      );
+    }
+
+    final bill = Bill(
+      id: billRef.id,
+      billNo: padReceiptNo(n),
+      billNoNum: n,
+      date: date,
+      items: items,
+      total: total,
+      createdBy: user.id,
+      createdByEmail: user.email,
+      createdByName: creatorName,
+      createdAt: DateTime.now().toIso8601String(),
+      paymentStatus: 'unpaid',
+    );
+
+    _freedBillNos.remove(n);
+    if (n >= _nextBillNo) {
+      _nextBillNo = n + 1;
+    }
+    _billCacheById[bill.id] = bill;
+    if (!_bills.any((b) => b.id == bill.id)) {
+      _bills.add(bill);
+      _bills.sort((a, b) => b.billNoNum.compareTo(a.billNoNum));
+    }
+    notifyListeners();
+    return bill;
+  }
+
+  Bill? getBill(String id, {Bill? orElse}) {
+    Bill? b;
+    try {
+      b = _bills.firstWhere((x) => x.id == id);
+    } catch (_) {
+      b = _billCacheById[id];
+    }
+    b ??= orElse;
+    if (b == null) return null;
+    if (!_canAccessBill(b)) return null;
+    return b;
+  }
+
+  Future<Bill> updateBill({
+    required String id,
+    required List<BillLineItem> items,
+  }) async {
+    if (!canEdit) throw Exception('No edit permission.');
+    if (items.isEmpty) throw Exception('Add at least one item.');
+    final existing = getBill(id);
+    if (existing == null) throw Exception('Bill not found.');
+    if (!canModifyBill(existing)) {
+      throw Exception('You can only edit your own bills.');
+    }
+    _assertStaffCanChangeBillContent(existing);
+
+    double total = 0;
+    for (final it in items) {
+      total += it.lineTotal;
+    }
+    if (total <= 0) {
+      throw Exception('Bill total must be greater than zero.');
+    }
+
+    try {
+      await _db.collection('bills').doc(id).update({
+        'items': items.map((e) => e.toJson()).toList(),
+        'total': total,
+        'updatedAt': FieldValue.serverTimestamp(),
+        'updatedBy': _currentUser!.id,
+      });
+    } on FirebaseException catch (e) {
+      throw Exception(
+        e.message?.isNotEmpty == true ? e.message! : 'Could not update bill.',
+      );
+    }
+
+    final updated = existing.copyWith(items: items, total: total);
+    _billCacheById[id] = updated;
+    final idx = _bills.indexWhere((b) => b.id == id);
+    if (idx >= 0) {
+      _bills[idx] = updated;
+    }
+    notifyListeners();
+    return updated;
+  }
+
+  Future<void> deleteBill(String id) async {
+    if (!canDelete) throw Exception('No delete permission.');
+    final existing = getBill(id);
+    if (existing == null) throw Exception('Bill not found.');
+    if (!canModifyBill(existing)) {
+      throw Exception('You can only delete your own bills.');
+    }
+    _assertStaffCanChangeBillContent(existing);
+    try {
+      await _db.collection('bills').doc(id).delete();
+    } on FirebaseException catch (e) {
+      throw Exception(
+        e.message?.isNotEmpty == true ? e.message! : 'Could not delete bill.',
+      );
+    }
+    _billCacheById.remove(id);
+    _bills.removeWhere((b) => b.id == id);
+
+    if (existing.billNoNum > 0) {
+      final counterRef = _db.collection('counters').doc('bills');
+      final freedNo = existing.billNoNum;
+      await _db.runTransaction((tx) async {
+        final snap = await tx.get(counterRef);
+        final data = snap.data() ?? {};
+        final next = (data['next'] as int?) ?? 1;
+        final freed = _parseFreedNos(data['freed']);
+        if (freedNo < next && !freed.contains(freedNo)) {
+          freed.add(freedNo);
+          freed.sort();
+          tx.set(counterRef, {'freed': freed}, SetOptions(merge: true));
+        }
+      });
+      if (freedNo < _nextBillNo && !_freedBillNos.contains(freedNo)) {
+        _freedBillNos.add(freedNo);
+        _freedBillNos.sort();
+      }
+    }
+
+    notifyListeners();
+  }
+
+  Future<Bill> setBillPaymentStatus({
+    required String id,
+    required bool paid,
+  }) async {
+    if (_currentUser?.isAdmin != true) {
+      throw Exception('Only admin can mark bills paid or unpaid.');
+    }
+    final existing = getBill(id);
+    if (existing == null) throw Exception('Bill not found.');
+
+    final status = paid ? 'paid' : 'unpaid';
+    if (existing.paymentStatus == status) return existing;
+
+    try {
+      await _db.collection('bills').doc(id).update({
+        'paymentStatus': status,
+        'paymentStatusAt': FieldValue.serverTimestamp(),
+        'paymentStatusBy': _currentUser!.id,
+      });
+    } on FirebaseException catch (e) {
+      throw Exception(
+        e.message?.isNotEmpty == true
+            ? e.message!
+            : 'Could not update payment status.',
+      );
+    }
+
+    final updated = existing.copyWith(paymentStatus: status);
+    _billCacheById[id] = updated;
+    final idx = _bills.indexWhere((b) => b.id == id);
+    if (idx >= 0) {
+      _bills[idx] = updated;
+    }
+    notifyListeners();
+    return updated;
   }
 
   Future<Receipt> updateReceipt({

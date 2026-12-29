@@ -139,17 +139,13 @@ class _ReceiptFormScreenState extends State<ReceiptFormScreen> {
   @override
   Widget build(BuildContext context) {
     final form = ListView(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.fromLTRB(
+        AppInsets.pageH,
+        16,
+        AppInsets.pageH,
+        16,
+      ),
       children: [
-        Text(
-          isEdit ? 'Edit receipt' : 'New receipt form',
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: AppColors.headerDeep,
-          ),
-        ),
-        const SizedBox(height: 12),
         Consumer<AppStore>(
           builder: (context, store, _) {
             final no = isEdit
