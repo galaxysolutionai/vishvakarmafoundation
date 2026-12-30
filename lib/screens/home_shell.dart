@@ -23,9 +23,9 @@ class _HomeShellState extends State<HomeShell> {
   int _index = 0;
 
   void _openProfile() {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const ProfileScreen()),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const ProfileScreen()));
   }
 
   Future<void> _confirmExitApp() async {
@@ -69,9 +69,10 @@ class _HomeShellState extends State<HomeShell> {
       ),
       if (store.canCreate)
         const _NavItem(
-          icon: Icons.note_add_outlined,
-          activeIcon: Icons.note_add_rounded,
+          icon: Icons.add_rounded,
+          activeIcon: Icons.add_rounded,
           label: 'New',
+          isCreate: true,
         ),
       if (store.canSign)
         const _NavItem(
@@ -97,85 +98,84 @@ class _HomeShellState extends State<HomeShell> {
         await _confirmExitApp();
       },
       child: Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 64,
-        centerTitle: false,
-        titleSpacing: 12,
-        automaticallyImplyLeading: false,
-        title: Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-               /* border: Border.all(
+        appBar: AppBar(
+          toolbarHeight: 64,
+          centerTitle: false,
+          titleSpacing: 12,
+          automaticallyImplyLeading: false,
+          title: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: Colors.transparent,
+                  borderRadius: BorderRadius.circular(10),
+                  /* border: Border.all(
                   color: AppColors.accent.withValues(alpha: 0.85),
                   width: 1.2,
                 ),*/
-              ),
-              padding: const EdgeInsets.all(3),
-              child: Image.asset(
-                'assets/vishwakarma_logo.webp',
-                fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) =>
-                    const Icon(Icons.account_balance, color: Colors.white),
-              ),
-            ),
-            const SizedBox(width: 10),
-            const Expanded(
-              child: Text(
-                'વિશ્વકર્મા ફાઉન્ડેશન - મોરબી',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
+                ),
+                padding: const EdgeInsets.all(3),
+                child: Image.asset(
+                  'assets/vishwakarma_logo.webp',
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) =>
+                      const Icon(Icons.account_balance, color: Colors.white),
                 ),
               ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'વિશ્વકર્મા ફાઉન્ડેશન - મોરબી',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 2),
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: AppColors.accent.withValues(alpha: 0.7),
+                    ),
+                  ),
+                  child: Text(
+                    user.isAdmin ? 'Admin' : 'Staff',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Profile',
+              onPressed: _openProfile,
+              icon: const Icon(Icons.account_circle_rounded, size: 28),
             ),
           ],
         ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 2),
-            child: Center(
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: AppColors.accent.withValues(alpha: 0.7),
-                  ),
-                ),
-                child: Text(
-                  user.isAdmin ? 'Admin' : 'Staff',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Profile',
-            onPressed: _openProfile,
-            icon: const Icon(Icons.account_circle_rounded, size: 28),
-          ),
-        ],
-      ),
-      body: pages[index],
-      bottomNavigationBar: items.length > 1
-          ? _PremiumBottomNav(
-              items: items,
-              selectedIndex: index,
-              onSelect: (i) => setState(() => _index = i),
-            )
-          : null,
+        body: pages[index],
+        bottomNavigationBar: items.length > 1
+            ? _PremiumBottomNav(
+                items: items,
+                selectedIndex: index,
+                onSelect: (i) => setState(() => _index = i),
+              )
+            : null,
       ),
     );
   }
@@ -187,12 +187,16 @@ class _NavItem {
     required this.activeIcon,
     required this.label,
     this.badge,
+    this.isCreate = false,
   });
 
   final IconData icon;
   final IconData activeIcon;
   final String label;
   final int? badge;
+
+  /// Shown as the big round + in the center instead of a normal tab.
+  final bool isCreate;
 }
 
 class _PremiumBottomNav extends StatelessWidget {
@@ -206,35 +210,132 @@ class _PremiumBottomNav extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelect;
 
+  static const double _createSize = 62;
+  static const double _createRaise = 18;
+
+  Widget _tab(int i) => Expanded(
+    child: _NavTab(
+      item: items[i],
+      selected: i == selectedIndex,
+      onTap: () => onSelect(i),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
+    final createIndex = items.indexWhere((e) => e.isCreate);
+    final hasCreate = createIndex >= 0;
+    final tabs = [
+      for (var i = 0; i < items.length; i++)
+        if (i != createIndex) i,
+    ];
+    final leftCount = (tabs.length + 1) ~/ 2;
+
     return SafeArea(
       minimum: EdgeInsets.fromLTRB(AppInsets.pageH, 0, AppInsets.pageH, 8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: const Color(0x33D4A017)),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x1A7B1717),
-              blurRadius: 14,
-              offset: Offset(0, 4),
+      child: Stack(
+        alignment: Alignment.topCenter,
+        children: [
+          Padding(
+            // Real space for the raised button, so its top part is tappable too.
+            padding: EdgeInsets.only(top: hasCreate ? _createRaise : 0),
+            child: _bar(
+              hasCreate
+                  ? [
+                      // Equal halves keep the + centered for any tab count.
+                      Expanded(
+                        child: Row(
+                          children: [
+                            for (final i in tabs.take(leftCount)) _tab(i),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: _createSize + 8),
+                      Expanded(
+                        child: Row(
+                          children: [
+                            for (final i in tabs.skip(leftCount)) _tab(i),
+                          ],
+                        ),
+                      ),
+                    ]
+                  : [for (final i in tabs) _tab(i)],
             ),
-          ],
-        ),
-        child: Row(
-          children: [
-            for (var i = 0; i < items.length; i++)
-              Expanded(
-                child: _NavTab(
-                  item: items[i],
-                  selected: i == selectedIndex,
-                  onTap: () => onSelect(i),
-                ),
+          ),
+          if (hasCreate)
+            _CreateButton(
+              size: _createSize,
+              item: items[createIndex],
+              selected: createIndex == selectedIndex,
+              onTap: () => onSelect(createIndex),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _bar(List<Widget> children) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0x33D4A017)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1A7B1717),
+            blurRadius: 14,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(children: children),
+    );
+  }
+}
+
+class _CreateButton extends StatelessWidget {
+  const _CreateButton({
+    required this.size,
+    required this.item,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final double size;
+  final _NavItem item;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: item.label,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: Material(
+          color: selected ? AppColors.accent : AppColors.header,
+          elevation: 6,
+          shadowColor: AppColors.headerDeep,
+          shape: CircleBorder(
+            side: BorderSide(
+              color: selected ? AppColors.header : AppColors.accent,
+              width: 3,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox.square(
+              dimension: size,
+              child: Icon(
+                item.icon,
+                size: 38,
+                color: selected ? AppColors.headerDeep : Colors.white,
               ),
-          ],
+            ),
+          ),
         ),
       ),
     );
@@ -270,10 +371,7 @@ class _NavTab extends StatelessWidget {
                 ? const LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [
-                      AppColors.headerDeep,
-                      AppColors.header,
-                    ],
+                    colors: [AppColors.headerDeep, AppColors.header],
                   )
                 : null,
           ),

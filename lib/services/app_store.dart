@@ -72,6 +72,7 @@ class AppStore extends ChangeNotifier {
   /// Deleted bill numbers waiting to be reused (org-wide; staff cannot scan all bills).
   final List<int> _freedBillNos = [];
   bool _billsSnapshotReady = false;
+  bool _receiptsSnapshotReady = false;
   AppUser? _currentUser;
   bool _ready = false;
   bool _hasAdmin = false;
@@ -92,6 +93,8 @@ class AppStore extends ChangeNotifier {
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _settingsSub;
 
   bool get ready => _ready;
+  bool get receiptsReady => _receiptsSnapshotReady;
+  bool get billsReady => _billsSnapshotReady;
   String? get initError => _initError;
   AppUser? get currentUser => _currentUser;
   bool get isLoggedIn => _currentUser != null;
@@ -460,14 +463,22 @@ class AppStore extends ChangeNotifier {
           _billCacheById.clear();
           _freedBillNos.clear();
           _billsSnapshotReady = false;
+          _receiptsSnapshotReady = false;
           _users.clear();
           notifyListeners();
           return;
         }
-        await _bindUser(user.uid);
+        // init() / login() may already have loaded this user.
+        if (_currentUser?.id == user.uid) return;
+        try {
+          await _bindUser(user.uid);
+        } catch (e) {
+          debugPrint('[auth] session bind failed: $e');
+        }
       });
 
       final existing = _auth.currentUser;
+      debugPrint('[auth] startup: saved session ${existing != null}');
       if (existing != null) {
         await _bindUser(existing.uid);
       }
@@ -560,9 +571,36 @@ class AppStore extends ChangeNotifier {
     );
   }
 
-  Future<void> _bindUser(String uid) async {
+  Future<void>? _bindInFlight;
+  String? _bindInFlightUid;
+
+  /// Startup/login and the auth listener can ask for the same user together;
+  /// they share one load so a late duplicate cannot undo the first.
+  Future<void> _bindUser(String uid) {
+    final running = _bindInFlight;
+    if (running != null && _bindInFlightUid == uid) return running;
+    late final Future<void> task;
+    task = _loadUser(uid).whenComplete(() {
+      if (identical(_bindInFlight, task)) {
+        _bindInFlight = null;
+        _bindInFlightUid = null;
+      }
+    });
+    _bindInFlight = task;
+    _bindInFlightUid = uid;
+    return task;
+  }
+
+  Future<void> _loadUser(String uid) async {
     final doc = await _db.collection('users').doc(uid).get();
+    // Signed out (or switched account) while loading.
+    if (_auth.currentUser?.uid != uid) return;
     if (!doc.exists) {
+      if (doc.metadata.isFromCache) {
+        // Offline: the cache cannot prove the account is gone, keep the session.
+        throw Exception('No internet. Please check your connection.');
+      }
+      debugPrint('[auth] sign-out: user document missing');
       await _auth.signOut();
       _currentUser = null;
       notifyListeners();
@@ -570,6 +608,11 @@ class AppStore extends ChangeNotifier {
     }
     final data = doc.data()!;
     var user = _userFromDoc(uid, data);
+    if (user.disabled || !user.isApproved) {
+      debugPrint(
+        '[auth] user not active: status=${user.status} disabled=${user.disabled}',
+      );
+    }
     if (user.disabled && !user.isPending) {
       await _auth.signOut();
       throw Exception('Account is disabled.');
@@ -611,6 +654,7 @@ class AppStore extends ChangeNotifier {
       throw Exception('Account is disabled.');
     }
     _currentUser = user;
+    _initError = null;
     if (user.isAdmin) await _markAdminExists();
     await _clearSessionListeners();
     _listenData();
@@ -618,6 +662,8 @@ class AppStore extends ChangeNotifier {
   }
 
   void _listenData() {
+    _receiptsSnapshotReady = false;
+    _billsSnapshotReady = false;
     _receiptsSub = _db
         .collection('receipts')
         .orderBy('receiptNoNum', descending: true)
@@ -639,6 +685,7 @@ class AppStore extends ChangeNotifier {
       _receipts
         ..clear()
         ..addAll(list);
+      _receiptsSnapshotReady = true;
       notifyListeners();
     });
 
@@ -674,6 +721,9 @@ class AppStore extends ChangeNotifier {
       if (me != null && _users.containsKey(me.id)) {
         final updated = _users[me.id]!;
         if (!updated.isApproved || updated.disabled) {
+          debugPrint(
+            '[auth] sign-out: status=${updated.status} disabled=${updated.disabled}',
+          );
           _auth.signOut();
           return;
         }
@@ -749,6 +799,9 @@ class AppStore extends ChangeNotifier {
     final name = displayName.trim();
     if (name.isEmpty) {
       throw Exception('Please enter your name.');
+    }
+    if (email.trim().isEmpty) {
+      throw Exception('Please enter your email.');
     }
     if (password.length < 6) {
       throw Exception('Password must be at least 6 characters.');
@@ -996,6 +1049,7 @@ class AppStore extends ChangeNotifier {
     _billCacheById.clear();
     _freedBillNos.clear();
     _billsSnapshotReady = false;
+    _receiptsSnapshotReady = false;
     // Admin pehle se hai â€” Logout ke baad Login dikhe, Setup nahi
     await _markAdminExists();
     await _auth.signOut();

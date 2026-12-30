@@ -27,6 +27,11 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _submit() async {
+    // Firebase throws a raw channel error when either value is empty.
+    if (_email.text.trim().isEmpty || _password.text.isEmpty) {
+      setState(() => _error = 'Please enter your email and password.');
+      return;
+    }
     setState(() {
       _error = null;
       _busy = true;

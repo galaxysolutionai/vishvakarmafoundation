@@ -31,9 +31,10 @@ class ReceiptPdfService {
     required BuildContext context,
     required List<Receipt> receipts,
     required AppStore store,
+    List<Receipt> loadAfter = const [],
     void Function(int done, int total)? onProgress,
   }) async {
-    if (receipts.isEmpty) {
+    if (receipts.isEmpty && loadAfter.isEmpty) {
       throw Exception('No receipts to export.');
     }
 
@@ -46,6 +47,7 @@ class ReceiptPdfService {
     final images = await _captureAllSlips(
       context: context,
       receipts: receipts,
+      loadAfter: loadAfter,
       store: store,
       onProgress: onProgress,
     );
@@ -152,9 +154,15 @@ class ReceiptPdfService {
   static Future<List<Uint8List>> _captureAllSlips({
     required BuildContext context,
     required List<Receipt> receipts,
+    List<Receipt> loadAfter = const [],
     required AppStore store,
     void Function(int done, int total)? onProgress,
   }) async {
+    // Start with currently loaded receipts, then add the rest one by one.
+    final queue = <Receipt>[...receipts, ...loadAfter];
+    if (queue.isEmpty) {
+      throw Exception('No receipts to export.');
+    }
     // Pre-process signatures so capture never races empty SignatureImage.
     final sigCache = <String, Uint8List>{};
     Future<Uint8List?> preparedSig(Receipt r) async {
@@ -170,10 +178,10 @@ class ReceiptPdfService {
     }
 
     final boundaryKey = GlobalKey();
-    final firstSig = await preparedSig(receipts.first);
+    final firstSig = await preparedSig(queue.first);
     final slipNotifier = ValueNotifier<Widget>(
       ReceiptSlip(
-        receipt: receipts.first,
+        receipt: queue.first,
         signatureBase64: firstSig,
         signaturePreprocessed: firstSig != null,
       ),
@@ -201,8 +209,8 @@ class ReceiptPdfService {
 
     final out = <Uint8List>[];
     try {
-      for (var i = 0; i < receipts.length; i++) {
-        final r = receipts[i];
+      for (var i = 0; i < queue.length; i++) {
+        final r = queue[i];
         final sig = i == 0 ? firstSig : await preparedSig(r);
         if (sig != null) {
           await precacheImage(MemoryImage(sig), context);
@@ -237,7 +245,11 @@ class ReceiptPdfService {
           throw Exception('Failed to capture receipt image.');
         }
         out.add(data.buffer.asUint8List());
-        onProgress?.call(i + 1, receipts.length);
+        onProgress?.call(i + 1, queue.length);
+        // Remaining receipts after the loaded page are added one by one.
+        if (i + 1 >= receipts.length && i + 1 < queue.length) {
+          await Future<void>.delayed(const Duration(milliseconds: 16));
+        }
       }
     } finally {
       entry.remove();

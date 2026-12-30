@@ -17,13 +17,41 @@ class BillListScreen extends StatefulWidget {
 }
 
 class _BillListScreenState extends State<BillListScreen> {
+  static const _pageSize = 10;
+
   final _search = TextEditingController();
+  final _scroll = ScrollController();
   String _query = '';
+  int _visibleCount = _pageSize;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+  }
 
   @override
   void dispose() {
+    _scroll.removeListener(_onScroll);
+    _scroll.dispose();
     _search.dispose();
     super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scroll.hasClients) return;
+    if (_scroll.position.pixels >= _scroll.position.maxScrollExtent - 240) {
+      _loadMore();
+    }
+  }
+
+  void _loadMore() {
+    final store = context.read<AppStore>();
+    final total = _filter(store.bills).length;
+    if (_visibleCount >= total) return;
+    setState(() {
+      _visibleCount = (_visibleCount + _pageSize).clamp(0, total);
+    });
   }
 
   List<Bill> _filter(List<Bill> bills) {
@@ -45,8 +73,17 @@ class _BillListScreenState extends State<BillListScreen> {
     final store = context.watch<AppStore>();
     final all = store.bills;
     final bills = _filter(all);
+    final visibleCount = _visibleCount.clamp(0, bills.length);
+    final visibleBills = bills.take(visibleCount).toList(growable: false);
+    final hasMore = visibleCount < bills.length;
     final totalCount = bills.length;
     final totalAmount = bills.fold<double>(0, (s, b) => s + b.total);
+    if (hasMore) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_scroll.hasClients) return;
+        if (_scroll.position.maxScrollExtent <= 0) _loadMore();
+      });
+    }
 
     return Column(
       children: [
@@ -59,7 +96,10 @@ class _BillListScreenState extends State<BillListScreen> {
             ),
           child: TextField(
             controller: _search,
-            onChanged: (v) => setState(() => _query = v),
+            onChanged: (v) => setState(() {
+              _query = v;
+              _visibleCount = _pageSize;
+            }),
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
               hintText: 'Search bill no., item, date…',
@@ -73,7 +113,10 @@ class _BillListScreenState extends State<BillListScreen> {
                       tooltip: 'Clear',
                       onPressed: () {
                         _search.clear();
-                        setState(() => _query = '');
+                        setState(() {
+                          _query = '';
+                          _visibleCount = _pageSize;
+                        });
                       },
                       icon: const Icon(Icons.close_rounded, size: 20),
                     ),
@@ -148,7 +191,24 @@ class _BillListScreenState extends State<BillListScreen> {
           ),
         ),
         Expanded(
-          child: all.isEmpty
+          child: !store.billsReady
+              ? const Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircularProgressIndicator(),
+                      SizedBox(height: 12),
+                      Text(
+                        'Loading bills…',
+                        style: TextStyle(
+                          color: AppColors.muted,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : all.isEmpty
               ? const Center(
                   child: Padding(
                     padding: EdgeInsets.all(24),
@@ -167,16 +227,44 @@ class _BillListScreenState extends State<BillListScreen> {
                       ),
                     )
                   : ListView.separated(
+                      controller: _scroll,
                       padding: EdgeInsets.fromLTRB(
                         AppInsets.pageH,
                         4,
                         AppInsets.pageH,
                         16,
                       ),
-                      itemCount: bills.length,
+                      itemCount: visibleBills.length + (hasMore ? 1 : 0),
                       separatorBuilder: (_, _) => const SizedBox(height: 10),
                       itemBuilder: (context, i) {
-                        final b = bills[i];
+                        if (i >= visibleBills.length) {
+                          return const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 12),
+                            child: Center(
+                              child: Column(
+                                children: [
+                                  SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.4,
+                                    ),
+                                  ),
+                                  SizedBox(height: 8),
+                                  Text(
+                                    'Loading more bills…',
+                                    style: TextStyle(
+                                      color: AppColors.muted,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }
+                        final b = visibleBills[i];
                         return _PremiumBillCard(
                           bill: b,
                           canEdit: store.canEditBill(b),
